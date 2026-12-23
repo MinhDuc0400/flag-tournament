@@ -1,0 +1,155 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { LEVELS } from '@/domain/statLevels';
+import type { Play } from '@/domain/types';
+import { t } from '@/i18n/vi';
+import { BoxScore } from '../BoxScore';
+import { Champion } from '../Champion';
+import { Leaderboards } from '../Leaderboards';
+import { MatchCard } from '../MatchCard';
+import { StandingsTable } from '../StandingsTable';
+import { makeBundle, playRoundRobin, rows, withMatch } from './fixtures';
+
+const td: Play = { type: 'td', side: 'home', period: 1, r: 't1-2', passer: 't1-1' };
+const runTd: Play = { type: 'td', side: 'home', period: 2, r: 't1-2', passer: 'none' };
+
+describe('StandingsTable', () => {
+  it('keeps rank, team, W-D-L, difference and points on narrow screens; the rest from 640px', () => {
+    const bundle = withMatch(makeBundle(), 'rr1', { status: 'final', manual: { home: 12, away: 6 } });
+    render(<StandingsTable bundle={bundle} />);
+    const s = t.standings;
+    const header = (name: string) => screen.getByRole('columnheader', { name });
+    for (const name of [s.rank, s.team, s.record, s.diff, s.pts]) {
+      expect(header(name).className).not.toMatch(/(^| )hidden( |$)/);
+    }
+    for (const name of [s.played, s.won, s.drawn, s.lost, s.pf, s.pa]) {
+      expect(header(name).className).toContain('hidden sm:table-cell');
+    }
+    const first = screen.getByRole('row', { name: /Cá Mập/ });
+    expect(within(first).getByText('1-0-0')).toBeInTheDocument();
+    expect(within(first).getByText('+6')).toBeInTheDocument();
+  });
+
+  it('gives tied teams the same rank', () => {
+    render(<StandingsTable bundle={makeBundle()} />);
+    const ranks = screen
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => row.firstElementChild?.textContent);
+    expect(ranks).toEqual(['1', '1', '1', '1']);
+  });
+});
+
+describe('Leaderboards', () => {
+  const played = () => {
+    let b = makeBundle();
+    b = withMatch(b, 'rr1', { status: 'final', plays: rows(td, runTd) });
+    return withMatch(b, 'rr2', { status: 'final', manual: { home: 6, away: 0 } });
+  };
+
+  it('shows value, average, the note, missing matches and the TD breakdown', () => {
+    render(<Leaderboards bundle={played()} />);
+    expect(screen.getByText(t.boards.averageNote)).toBeInTheDocument();
+    const board = screen.getByRole('region', { name: t.boards.names.td });
+    expect(within(board).getByText('#2 Người 12')).toBeInTheDocument();
+    expect(within(board).getByText(t.boards.perMatch('2,0'))).toBeInTheDocument();
+    expect(within(board).getByText(t.boards.tdKinds(1, 1, 0))).toBeInTheDocument();
+    expect(within(board).getByText(t.boards.missing('Lượt 1 Sân 2'))).toBeInTheDocument();
+    const sacks = screen.getByRole('region', { name: t.boards.names.sack });
+    expect(within(sacks).getByText(t.boards.empty)).toBeInTheDocument();
+  });
+
+  it('leaves out the boards of stats the tournament does not record', () => {
+    const bundle = makeBundle();
+    bundle.setup.stats = LEVELS.points;
+    render(<Leaderboards bundle={bundle} />);
+    for (const key of ['pull', 'int', 'sack'] as const) {
+      expect(screen.queryByRole('region', { name: t.boards.names[key] })).toBeNull();
+    }
+    expect(screen.getByRole('region', { name: t.boards.names.mvp })).toBeInTheDocument();
+  });
+});
+
+describe('MatchCard', () => {
+  it('marks a match that is not confirmed and names empty slots', () => {
+    const bundle = withMatch(makeBundle(), 'rr1', { status: 'live', plays: rows(td) });
+    const open = vi.fn();
+    render(<MatchCard bundle={bundle} match={bundle.matches[0]!} onOpen={open} />);
+    const card = screen.getByRole('button');
+    expect(card).toHaveTextContent(t.status.unconfirmed);
+    expect(card).toHaveTextContent('Cá Mập6');
+    fireEvent.click(card);
+    expect(open).toHaveBeenCalledWith(bundle.matches[0]);
+  });
+
+  it('labels the slots of matches still to be decided', () => {
+    const rr = makeBundle('rrFinal');
+    render(<MatchCard bundle={rr} match={rr.matches.at(-1)!} onOpen={() => {}} />);
+    expect(screen.getByText('Hạng 1 vòng tròn')).toBeInTheDocument();
+    const semi = makeBundle('semiFinal');
+    render(<MatchCard bundle={semi} match={semi.matches.at(-1)!} onOpen={() => {}} />);
+    expect(screen.getByText('Thắng bán kết 1')).toBeInTheDocument();
+    expect(screen.getByText('Thắng bán kết 2')).toBeInTheDocument();
+  });
+});
+
+describe('Champion', () => {
+  const all = (scores: [number, number][]) => playRoundRobin(makeBundle('rr'), scores);
+
+  it('shows nothing while matches remain', () => {
+    const { container } = render(<Champion bundle={makeBundle('rr')} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('names the winner, or every team sharing first place', () => {
+    render(
+      <Champion
+        bundle={all([
+          [6, 0],
+          [6, 0],
+          [6, 0],
+          [6, 0],
+          [6, 0],
+          [6, 0],
+        ])}
+      />,
+    );
+    expect(screen.getByRole('region', { name: t.champion.one })).toHaveTextContent('Cá Mập');
+    render(
+      <Champion
+        bundle={all([
+          [6, 6],
+          [6, 6],
+          [6, 6],
+          [6, 6],
+          [6, 6],
+          [6, 6],
+        ])}
+      />,
+    );
+    const shared = screen.getByRole('region', { name: t.champion.shared });
+    expect(shared).toHaveTextContent('Cá Mập, Sao Đỏ, Đại Bàng, Rồng Xanh');
+  });
+});
+
+describe('BoxScore', () => {
+  it('shows periods, team totals including unknown players, player lines and the unknown count', () => {
+    const unknown: Play = { type: 'pull', side: 'away', period: 1, d: null };
+    const bundle = withMatch(makeBundle(), 'rr1', { status: 'final', plays: rows(td, unknown, runTd) });
+    render(<BoxScore bundle={bundle} match={bundle.matches[0]!} />);
+    const periods = screen.getByRole('table', { name: t.score.byPeriod });
+    expect(within(periods).getByRole('row', { name: /Hiệp 2/ })).toHaveTextContent('60');
+    const totals = screen.getByRole('region', { name: t.box.totals });
+    expect(totals).toHaveTextContent(t.score.stats.pulls(1));
+    expect(totals).toHaveTextContent(t.score.stats.td(2));
+    expect(screen.getByText('#1 Người 11')).toBeInTheDocument();
+    expect(screen.getByText(t.score.unknownCount(1))).toBeInTheDocument();
+  });
+
+  it('says a typed result has no stats and shows no period table', () => {
+    const bundle = withMatch(makeBundle(), 'rr1', { status: 'final', manual: { home: 20, away: 0 } });
+    render(<BoxScore bundle={bundle} match={bundle.matches[0]!} />);
+    expect(screen.getByText(t.box.manual)).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+});

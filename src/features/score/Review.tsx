@@ -19,7 +19,7 @@ import { Sheet } from '@/ui/Sheet';
 import { useTapGuard } from '@/ui/useTapGuard';
 import { periodName, SIDES, type Teams } from './labels';
 import { PlayLog } from './PlayLog';
-import { statText, unknownCount } from './summary';
+import { statText, unknownCount } from '@/features/shared/statText';
 
 export interface ReviewProps {
   token: string;

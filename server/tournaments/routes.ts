@@ -144,6 +144,19 @@ registerRoutes({
     }, SNAPSHOT);
   }),
 
+  getMatch: signedIn(async ({ params, deps, user }) => {
+    const id = paramId(params);
+    if (!id) return errorResponse('not-found');
+    return deps.db.transaction(async (tx) => {
+      const [found] = await tx
+        .select({ tournament: tournaments })
+        .from(matches)
+        .innerJoin(tournaments, eq(matches.tournamentId, tournaments.id))
+        .where(and(eq(matches.id, id), eq(tournaments.ownerId, user.id)));
+      return found ? json(await loadBundle(tx, found.tournament)) : errorResponse('not-found');
+    }, SNAPSHOT);
+  }),
+
   saveSetup: signedIn(async ({ req, params, deps, user }) => {
     const id = paramId(params);
     if (!id) return errorResponse('not-found');

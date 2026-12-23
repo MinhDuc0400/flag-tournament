@@ -48,7 +48,7 @@ export class FakeOrganizer implements OrganizerApi {
   private gate: Promise<void> | null = null;
 
   constructor(setup: Setup = defaultSetup(newId, '2026-12-24')) {
-    this.bundle = { id: 't1', rev: 1, setup, picks: [], matches: [], viewSlug: 'v', tokens: {} };
+    this.bundle = { id: 't1', rev: 1, setup, picks: [], matches: [], viewSlug: 'v', tokens: {}, held: [] };
   }
 
   /** Holds saves until the returned function is called. */

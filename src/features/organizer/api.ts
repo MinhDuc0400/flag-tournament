@@ -5,10 +5,12 @@ import {
   PeopleListSchema,
   TournamentListSchema,
   type OrganizerBundle,
+  type PatchMatchBody,
   type PeopleList,
   type TournamentList,
 } from '@/api/contract';
 import type { Setup } from '@/domain/setup';
+import type { ID, PlayRow } from '@/domain/types';
 
 export interface OrganizerApi {
   list(): Promise<TournamentList>;
@@ -28,4 +30,31 @@ export const organizerApi: OrganizerApi = {
   makeSchedule: (id, rev) =>
     apiCall('makeSchedule', { params: { id }, body: { rev } }, OrganizerBundleSchema),
   people: () => apiCall('listPeople', {}, PeopleListSchema),
+};
+
+/** What the screens of the day itself call. */
+export interface MatchDayApi {
+  get(id: ID): Promise<OrganizerBundle>;
+  /** The bundle of the tournament the match belongs to. */
+  getMatch(matchId: ID): Promise<OrganizerBundle>;
+  newToken(matchId: ID): Promise<OrganizerBundle>;
+  patchMatch(matchId: ID, body: PatchMatchBody): Promise<OrganizerBundle>;
+  setManual(matchId: ID, home: number, away: number): Promise<OrganizerBundle>;
+  clearManual(matchId: ID): Promise<OrganizerBundle>;
+  editPlays(matchId: ID, rev: number, plays: PlayRow[]): Promise<OrganizerBundle>;
+  setPicks(tournamentId: ID, order: ID[]): Promise<OrganizerBundle>;
+}
+
+const bundleCall = (route: Parameters<typeof apiCall>[0], id: ID, body?: unknown) =>
+  apiCall<OrganizerBundle>(route, { params: { id }, body }, OrganizerBundleSchema);
+
+export const matchDayApi: MatchDayApi = {
+  get: (id) => bundleCall('getTournament', id),
+  getMatch: (id) => bundleCall('getMatch', id),
+  newToken: (id) => bundleCall('newToken', id, {}),
+  patchMatch: (id, body) => bundleCall('patchMatch', id, body),
+  setManual: (id, home, away) => bundleCall('setManual', id, { home, away }),
+  clearManual: (id) => bundleCall('clearManual', id),
+  editPlays: (id, rev, plays) => bundleCall('editPlays', id, { rev, plays }),
+  setPicks: (id, order) => bundleCall('setPicks', id, { order }),
 };

@@ -239,11 +239,14 @@ export interface OrganizerBundle extends Bundle {
   viewSlug: string;
   /** Match id to scorer token. */
   tokens: Record<ID, string>;
+  /** Matches a scorer's device holds the right to write. */
+  held: ID[];
 }
 export const OrganizerBundleSchema: z.ZodType<OrganizerBundle> = z.object({
   ...bundleShape,
   viewSlug: z.string(),
   tokens: z.record(z.string()),
+  held: z.array(IdSchema),
 });
 
 export const TournamentItemSchema = z.object({

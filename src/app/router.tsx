@@ -1,5 +1,7 @@
 import { createBrowserRouter, Link, type RouteObject } from 'react-router-dom';
 import { HomePage } from '@/features/organizer/HomePage';
+import { MatchPage } from '@/features/organizer/MatchPage';
+import { TournamentPage } from '@/features/organizer/TournamentPage';
 import { ScorePage } from '@/features/score/ScorePage';
 import { SetupPage } from '@/features/setup/SetupPage';
 import { t } from '@/i18n/vi';
@@ -17,6 +19,8 @@ function NotFound() {
 
 export const routes: RouteObject[] = [
   { path: '/', element: <HomePage /> },
+  { path: '/t/:id', element: <TournamentPage /> },
+  { path: '/m/:id', element: <MatchPage /> },
   { path: '/t/:id/setup/:step', element: <SetupPage /> },
   { path: '/g/:token', element: <ScorePage /> },
   { path: '*', element: <NotFound /> },

@@ -1,0 +1,142 @@
+/** `/t/:id`: the day of the tournament. */
+import { useCallback } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import type { OrganizerBundle } from '@/api/contract';
+import { pairingConflicts } from '@/domain/bracket';
+import { bracketOf, tableOf } from '@/domain/bundle';
+import { refConflicts, scheduleOutdated } from '@/domain/schedule';
+import { t } from '@/i18n/vi';
+import { Champion } from '@/features/shared/Champion';
+import { matchName } from '@/features/shared/labels';
+import { Leaderboards } from '@/features/shared/Leaderboards';
+import { MatchCard } from '@/features/shared/MatchCard';
+import { StandingsTable } from '@/features/shared/StandingsTable';
+import { UpdatedAt } from '@/features/shared/UpdatedAt';
+import { useBundle } from '@/features/shared/useBundle';
+import { ErrorBanner } from '@/ui/ErrorBanner';
+import { Segmented } from '@/ui/Segmented';
+import { matchDayApi, type MatchDayApi } from './api';
+import { NoBundle, PageShell } from './PageShell';
+import { refConflictText } from './refConflictText';
+import { ShareView } from './ShareView';
+import { TieBreak } from './TieBreak';
+import { useAction } from './useAction';
+
+const TABS = ['matches', 'standings', 'players', 'share'] as const;
+type Tab = (typeof TABS)[number];
+
+export function TournamentPage({ api = matchDayApi }: { api?: MatchDayApi }) {
+  const { id = '' } = useParams();
+  return <Day key={id} id={id} api={api} />;
+}
+
+function Warnings({ bundle }: { bundle: OrganizerBundle }) {
+  const byId = (id: string) => bundle.matches.find((m) => m.id === id)!;
+  const overtaken = pairingConflicts(bracketOf(bundle), tableOf(bundle));
+  const booked = refConflicts(bundle.matches);
+  return (
+    <>
+      {scheduleOutdated(bundle.setup, bundle.matches) && (
+        <div role="status" className="flex flex-col items-start rounded-[10px] bg-pick p-3 font-semibold">
+          <p>{t.setup.review.outdated}</p>
+          <Link
+            to={`/t/${bundle.id}/setup/review`}
+            className="inline-flex min-h-[46px] items-center underline"
+          >
+            {t.setup.review.remake}
+          </Link>
+        </div>
+      )}
+      {overtaken.map((id) => (
+        <p key={id} className="rounded-[10px] bg-pick p-3 text-sm font-semibold">
+          {t.day.pairingConflict(matchName(byId(id)))}
+        </p>
+      ))}
+      {booked.map((conflict) => (
+        <p
+          key={`${conflict.refId}:${conflict.matchIds.join()}`}
+          className="rounded-[10px] bg-pick p-3 text-sm font-semibold"
+        >
+          {refConflictText(bundle, conflict)}
+        </p>
+      ))}
+    </>
+  );
+}
+
+function Matches({ bundle }: { bundle: OrganizerBundle }) {
+  const navigate = useNavigate();
+  const ordered = [...bundle.matches].sort((a, b) => a.round - b.round || a.ord - b.ord || a.field - b.field);
+  const rounds = [...new Set(ordered.map((m) => m.round))];
+  return rounds.map((round) => (
+    <section key={round} className="flex flex-col gap-2">
+      <h2 className="font-display text-xl font-bold">{t.day.round(round)}</h2>
+      {ordered
+        .filter((m) => m.round === round)
+        .map((match) => (
+          <MatchCard key={match.id} bundle={bundle} match={match} onOpen={(m) => navigate(`/m/${m.id}`)} />
+        ))}
+    </section>
+  ));
+}
+
+function Day({ id, api }: { id: string; api: MatchDayApi }) {
+  const load = useCallback(() => api.get(id), [api, id]);
+  const { bundle, error, loadedAt, reload, put } = useBundle<OrganizerBundle>(load);
+  const [search, setSearch] = useSearchParams();
+  const tab: Tab = TABS.find((name) => name === search.get('tab')) ?? 'matches';
+  const action = useAction();
+
+  if (!bundle) return <NoBundle error={error} notFound={t.day.notFound} retry={() => void reload()} />;
+
+  const scheduled = bundle.matches.length > 0;
+  return (
+    <PageShell back="/" label={t.setup.list}>
+      <header>
+        <h1 className="break-words font-display text-3xl font-bold text-turf">
+          {bundle.setup.name.trim() || t.home.unnamed}
+        </h1>
+        <p className="text-sm text-ink/70">{bundle.setup.date.split('-').reverse().join('/')}</p>
+      </header>
+      <UpdatedAt error={error} loadedAt={loadedAt} />
+      <Champion bundle={bundle} />
+      <Warnings bundle={bundle} />
+      {action.error && <ErrorBanner>{action.error}</ErrorBanner>}
+      <TieBreak
+        bundle={bundle}
+        busy={action.busy}
+        onPick={(order) => action.run(async () => put(await api.setPicks(bundle.id, order)))}
+      />
+      {/* Smaller text so that four tabs stay on one line. */}
+      <div className="text-sm">
+        <Segmented
+          label={t.day.tabList}
+          value={tab}
+          options={TABS.map((value) => ({ value, label: t.day.tabs[value] }))}
+          onChange={(value) => setSearch({ tab: value }, { replace: true })}
+        />
+      </div>
+      {tab === 'matches' && (scheduled ? <Matches bundle={bundle} /> : <p>{t.day.noSchedule}</p>)}
+      {tab === 'standings' && <StandingsTable bundle={bundle} />}
+      {tab === 'players' && <Leaderboards bundle={bundle} />}
+      {tab === 'share' && <ShareView bundle={bundle} />}
+      <details className="rounded-[10px] border border-ink/20 px-3">
+        <summary className="flex min-h-[46px] cursor-pointer items-center font-semibold">
+          {t.day.setup}
+        </summary>
+        <ul className="grid grid-cols-2 gap-2 pb-3">
+          {(Object.keys(t.setup.steps) as (keyof typeof t.setup.steps)[]).map((step) => (
+            <li key={step}>
+              <Link
+                to={`/t/${bundle.id}/setup/${step}`}
+                className="flex min-h-[46px] items-center rounded-[10px] bg-soft px-2 text-sm font-semibold"
+              >
+                {t.setup.steps[step]}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </PageShell>
+  );
+}

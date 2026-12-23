@@ -1,4 +1,4 @@
-/** What the summary screen counts. */
+/** What a summary of a match counts, in words. */
 import { points, tds, type StatLine } from '@/domain/stats';
 import type { Play } from '@/domain/types';
 import { t } from '@/i18n/vi';

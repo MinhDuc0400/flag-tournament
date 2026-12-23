@@ -1,5 +1,5 @@
 /** Every play of a match, editable. Props only, so the organizer's screen can use it on its own list. */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { byOrd, scoreOf } from '@/domain/play';
 import type { ID, LiveState, Play, PlayRow, StatFlags } from '@/domain/types';
 import { t } from '@/i18n/vi';
@@ -22,6 +22,8 @@ export interface PlayLogProps {
   onRemove?: (id: ID) => void | Promise<void>;
   /** After the row `afterId`, or first when null. */
   onInsert?: (afterId: ID | null, play: Play) => void | Promise<void>;
+  /** Told when a play's form opens or closes, to get other buttons out of its way. */
+  onFormOpen?: (open: boolean) => void;
 }
 
 type Editing = { mode: 'edit'; id: ID } | { mode: 'insert'; afterId: ID | null };
@@ -39,12 +41,15 @@ export function PlayLog({
   onEdit,
   onRemove,
   onInsert,
+  onFormOpen,
 }: PlayLogProps) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [failed, setFailed] = useState(false);
   const rows = plays.filter((r) => !r.deleted).sort(byOrd);
   const busy = useRef(false);
   const all = rows.map((r) => r.data);
+  const formOpen = editing !== null;
+  useEffect(() => onFormOpen?.(formOpen), [formOpen, onFormOpen]);
 
   const apply = async (run: () => void | Promise<void> | undefined) => {
     // A second submit while the first is being written would add the play twice.

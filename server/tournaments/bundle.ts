@@ -116,6 +116,7 @@ export async function loadBundles(db: Db, list: TournamentRow[]): Promise<Organi
       matches: own.map((m) => matchView(m, playsOf.get(m.id) ?? [])),
       viewSlug: row.viewSlug,
       tokens: Object.fromEntries(own.map((m) => [m.id, m.scorerToken])),
+      held: own.filter((m) => m.writerId !== null).map((m) => m.id),
     };
   });
 }
