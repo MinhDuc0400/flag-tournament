@@ -4,10 +4,24 @@ import type { OrganizerBundle, PushBody } from '@/api/contract';
 import { matchScore } from '@/domain/bundle';
 import type { Play } from '@/domain/types';
 import { matches } from '../../db/schema';
-import { createTestApp } from '../../test/client';
+import { call, createTestApp } from '../../test/client';
 import type { TestApp } from '../../test/client';
-import { get, ok, save, scheduled } from '../../tournaments/__tests__/helpers';
-import { body, claim, live, matchByKey, play, push, pushed, refused, row, td, tokenOf } from './helpers';
+import { alice, get, ok, save, scheduled } from '../../tournaments/__tests__/helpers';
+import {
+  body,
+  claim,
+  live,
+  matchByKey,
+  peek,
+  play,
+  push,
+  pushed,
+  refused,
+  row,
+  snapshot,
+  td,
+  tokenOf,
+} from './helpers';
 
 let t: TestApp;
 let b: OrganizerBundle;
@@ -225,5 +239,68 @@ describe('kết thúc trận', () => {
     // rr1 a>c, rr2 d>e, rr3 a>d, rr4 c>e, rr5 a>e, rr6 c>d: a 9 pts, c 6.
     const final = matchByKey(await get(t, b.id), 'final');
     expect([final.homeId, final.awayId]).toEqual([a!.id, c!.id]);
+  });
+});
+
+describe('thứ tự push', () => {
+  const seqOf = async () =>
+    (await t.db.select().from(matches).where(eq(matches.scorerToken, token)))[0]!.lastPushSeq;
+
+  it('push cũ đến muộn: 200 kèm ctx, không ghi gì', async () => {
+    await snapshot(await claim(t, token, 'A'));
+    await pushed(await push(t, token, body({ seq: 10, plays: [row('p1')] })));
+    await pushed(await push(t, token, body({ seq: 11, plays: [row('p1', td('away'))] })));
+    for (const seq of [10, 11]) {
+      const ok = await pushed(await push(t, token, body({ seq, status: 'review', plays: [row('p1')] })));
+      expect(ok.ctx.matchId).toBeTruthy();
+    }
+    const snap = await snapshot(await peek(t, token));
+    expect([snap.status, snap.plays]).toEqual(['live', [row('p1', td('away'))]]);
+    expect(await seqOf()).toBe(11);
+  });
+
+  it('thiếu seq hoặc seq âm, lẻ thì 422', async () => {
+    await snapshot(await claim(t, token, 'A'));
+    const { seq: _seq, ...missing } = body();
+    await refused(await push(t, token, missing as PushBody), 422, 'invalid');
+    await refused(await push(t, token, body({ seq: -1 })), 422, 'invalid');
+    await refused(await push(t, token, body({ seq: 1.5 })), 422, 'invalid');
+  });
+
+  it('đổi máy ghi, đổi link, manual thì đếm lại từ đầu; seq không lộ ra bundle', async () => {
+    const id = matchByKey(b, 'rr1').id;
+    const store = async (writerId: string) => {
+      await snapshot(await claim(t, token, writerId, true));
+      await pushed(await push(t, token, body({ writerId, seq: 50, plays: [row('p1')] })));
+      expect(await seqOf()).toBe(50);
+    };
+    await store('A');
+    await snapshot(await claim(t, token, 'A'));
+    expect(await seqOf()).toBe(50);
+    expect(await (await peek(t, token)).text()).not.toContain('lastPushSeq');
+    const bundle = await get(t, b.id);
+    const open = await call(t.app, 'GET', `/api/public/${bundle.viewSlug}`);
+    expect(JSON.stringify(bundle) + (await open.text())).not.toContain('lastPushSeq');
+
+    await snapshot(await claim(t, token, 'B', true));
+    expect(await seqOf()).toBeNull();
+
+    await store('A');
+    const manual = `/api/matches/${id}/manual`;
+    await ok(await call(t.app, 'POST', manual, { user: alice, body: { home: 6, away: 0 } }));
+    expect(await seqOf()).toBeNull();
+    await t.db.update(matches).set({ lastPushSeq: 50 }).where(eq(matches.id, id));
+    await ok(
+      await call(t.app, 'DELETE', manual, {
+        user: alice,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    expect(await seqOf()).toBeNull();
+
+    await store('A');
+    const next = await ok(await call(t.app, 'POST', `/api/matches/${id}/token`, { user: alice, body: {} }));
+    token = tokenOf(next, 'rr1');
+    expect(await seqOf()).toBeNull();
   });
 });

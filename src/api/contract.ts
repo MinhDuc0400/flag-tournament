@@ -313,6 +313,8 @@ export type ScorePeek = ScoreSnapshot & { writer: 'none' | 'other' | 'you' };
 export interface PushBody {
   writerId: ID;
   pushId: ID;
+  /** Goes up with every new body from this device; the server ignores one not above the last it stored. */
+  seq: number;
   status: MatchStatus;
   live: LiveState | null;
   /** Only the rows that changed. */
@@ -333,6 +335,7 @@ export const PushBodySchema: z.ZodType<PushBody> = z
   .object({
     writerId: IdSchema,
     pushId: IdSchema,
+    seq: int(0, 2_147_483_647),
     status: MatchStatusSchema,
     live: LiveStateSchema.nullable(),
     plays: z.array(PlayRowSchema).max(MAX_PLAYS),

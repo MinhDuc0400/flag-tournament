@@ -171,6 +171,7 @@ export const matches = pgTable(
     scorerToken: text('scorer_token').notNull().unique(),
     writerId: text('writer_id'),
     lastPushId: text('last_push_id'),
+    lastPushSeq: integer('last_push_seq'),
     lastPushAt: ts('last_push_at'),
   },
   (t) => [index('matches_tournament_idx').on(t.tournamentId)],

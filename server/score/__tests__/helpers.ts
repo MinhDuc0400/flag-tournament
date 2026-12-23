@@ -39,7 +39,7 @@ export const claim = (t: TestApp, token: string, writerId: string, force = false
 let pushes = 0;
 export function body(over: Partial<PushBody> = {}): PushBody {
   pushes += 1;
-  return { writerId: 'A', pushId: `push-${pushes}`, status: 'live', live, plays: [], ...over };
+  return { writerId: 'A', pushId: `push-${pushes}`, seq: pushes, status: 'live', live, plays: [], ...over };
 }
 
 export const push = (t: TestApp, token: string, b: PushBody) =>

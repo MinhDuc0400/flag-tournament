@@ -6,8 +6,9 @@ import type { ScoreSnapshot } from '@/api/contract';
 import { autoStops, isOvertime, newPeriod, pause, remaining, start } from '@/domain/clock';
 import { activePlays, canConfirm, currentPeriod, ordBetween } from '@/domain/play';
 import type { ClockState, ID, LiveState, Play } from '@/domain/types';
-import { db, isUnsent, rowsOf, sameJson, surrender, toRow, withSendLock } from './db';
-import type { LocalMatch, LocalPlay } from './db';
+import { adopt, db, isUnsent, rowsOf, sameJson, serverCopy, settleLoss, surrender, toRow } from './db';
+import { withSendLock } from './db';
+import type { LocalMatch, LocalPlay, Orphan } from './db';
 
 export type { LocalMatch, LocalPlay } from './db';
 
@@ -27,20 +28,20 @@ const TABLES = () => [db.matches, db.plays, db.orphans];
 
 function freshMatch(token: string, writerId: ID, snap: ScoreSnapshot, mode: LocalMatch['mode']): LocalMatch {
   const { ctx, status, live } = snap;
-  return { token, writerId, ctx, status, live, rev: 0, sentRev: 0, mode, pending: null, problem: null };
+  const counters = { rev: 0, sentRev: 0, seq: 0 };
+  return {
+    token,
+    writerId,
+    ctx,
+    status,
+    live,
+    ...counters,
+    mode,
+    pending: null,
+    unsettled: false,
+    problem: null,
+  };
 }
-
-/** Takes the server's plays, status and clock in place of everything stored here (orphans stay). */
-async function adopt(match: LocalMatch, snap: ScoreSnapshot): Promise<void> {
-  const { token } = match;
-  await db.plays.where('token').equals(token).delete();
-  await db.plays.bulkPut(snap.plays.map((row) => ({ ...toRow(row), token, rev: 0, sentRev: 0 })));
-  const { ctx, status, live } = snap;
-  await db.matches.put({ ...match, ctx, status, live, sentRev: match.rev, pending: null, problem: null });
-}
-
-const regain = (match: LocalMatch, snap: ScoreSnapshot): Promise<void> =>
-  adopt({ ...match, mode: 'write' }, snap);
 
 /** Adds what the server has to what is stored here, never over something not yet sent. */
 async function merge(match: LocalMatch, snap: ScoreSnapshot): Promise<void> {
@@ -51,40 +52,20 @@ async function merge(match: LocalMatch, snap: ScoreSnapshot): Promise<void> {
     local.delete(row.id);
     if (mine && isUnsent(mine)) continue;
     const rev = mine?.rev ?? 0;
-    await db.plays.put({ ...toRow(row), token, rev, sentRev: rev });
+    await db.plays.put({ ...mine, ...toRow(row), token, rev, sentRev: rev });
   }
   // Sent earlier and gone from the server: it was removed there.
   for (const row of local.values()) if (!isUnsent(row)) await db.plays.delete([token, row.id]);
 
-  // A match reopened after this device stopped writing takes the server's status, not an old unsent one.
-  const reopened = match.mode !== 'write';
-  if (reopened) {
-    // Unsent rows are live again and will be sent, so they are no longer something to enter by hand.
-    for (const orphan of await rowsOf(db.orphans, token)) {
-      const row = await db.plays.get([token, orphan.id]);
-      if (row && isUnsent(row) && sameJson(toRow(row), toRow(orphan))) {
-        await db.orphans.delete([token, orphan.id]);
-      }
-    }
-  }
-  const keep = !reopened && isUnsent(match);
+  const keep = isUnsent(match);
   await db.matches.put({
     ...match,
     ctx: snap.ctx,
     status: keep ? match.status : snap.status,
     live: keep ? match.live : snap.live,
     sentRev: keep ? match.sentRev : match.rev,
-    mode: 'write',
     problem: keep ? match.problem : null,
   });
-}
-
-async function peekOrNull(api: ScoreApi, token: string, writerId: ID) {
-  try {
-    return { snap: await api.peek(token, writerId), error: null };
-  } catch (error) {
-    return { snap: null, error };
-  }
 }
 
 const isRefusal = (err: unknown, status: number, code: string): boolean =>
@@ -103,40 +84,34 @@ export function openMatch(token: string, api: ScoreApi, force = false): Promise<
       await db.transaction('rw', TABLES(), async () => {
         const match = await db.matches.get(token);
         if (!match) return adopt(freshMatch(token, writerId, snap, 'write'), snap);
-        // Plays of a device that was taken over are never mixed back in; they are already in `orphans`.
-        // It can find itself the writer again if the answer to a forced claim was lost.
-        if (!force) return match.mode === 'taken' ? regain(match, snap) : merge(match, snap);
-        await regain(await surrender(match, snap, 'taken'), snap);
+        if (!force && match.mode === 'write') return merge(match, snap);
+        // After being taken over or closed, what is stored here is never mixed back in: it is set aside and
+        // the server's copy is taken.
+        const stored = await surrender(match, snap, match.mode === 'closed' ? 'closed' : 'taken');
+        await adopt({ ...stored, mode: 'write' }, snap);
       });
       return 'write';
     } catch (err) {
-      if (isRefusal(err, 409, 'taken')) {
-        if (known) {
-          const { snap } = await peekOrNull(api, token, writerId);
-          await db.transaction('rw', TABLES(), async () => {
-            const match = await db.matches.get(token);
-            if (match) await surrender(match, snap, 'taken', { move: true });
-          });
-        }
-        return 'taken';
-      }
-      if (isRefusal(err, 409, 'closed')) {
-        const { snap, error } = await peekOrNull(api, token, writerId);
+      const taken = isRefusal(err, 409, 'taken');
+      if (taken || isRefusal(err, 409, 'closed')) {
+        const mode = taken ? 'taken' : 'closed';
+        // With nothing stored, a taken match is shown by the page itself.
+        if (!known && taken) return mode;
+        const server = await serverCopy(api, token, writerId);
         return db.transaction('rw', TABLES(), async (): Promise<OpenResult> => {
           const match = await db.matches.get(token);
-          if (snap) {
-            const stored = match
-              ? await surrender(match, snap, 'closed')
-              : freshMatch(token, writerId, snap, 'closed');
-            await adopt(stored, snap);
-            return 'closed';
-          }
           if (match) {
-            await surrender(match, null, 'closed');
-            return 'closed';
+            if (server) await settleLoss(match, server.snap, mode);
+            // Nothing is set aside until the server's copy has been seen.
+            else
+              await db.matches.put({ ...match, mode, unsettled: match.unsettled || match.mode === 'write' });
+            return mode;
           }
           // Nothing to show: the result could not be fetched.
-          return isRefusal(error, 404, 'not-found') ? 'not-found' : 'offline-new';
+          if (!server) return 'offline-new';
+          if (!server.snap) return 'not-found';
+          await adopt(freshMatch(token, writerId, server.snap, mode), server.snap);
+          return mode;
         });
       }
       if (isRefusal(err, 404, 'not-found')) {
@@ -188,8 +163,9 @@ function liveOf(match: LocalMatch): LiveState {
   return match.live;
 }
 
-async function addRow(token: string, ord: number, data: Play): Promise<void> {
-  await db.plays.add({ token, id: nanoid(), ord, deleted: false, data, rev: 1, sentRev: 0 });
+async function addRow(token: string, ord: number, data: Play, clockBefore?: ClockState): Promise<void> {
+  const row = { token, id: nanoid(), ord, deleted: false, data, rev: 1, sentRev: 0 };
+  await db.plays.add({ ...row, ...(clockBefore && { clockBefore }) });
 }
 
 async function changeRow(row: LocalPlay, change: Partial<Pick<LocalPlay, 'data' | 'deleted'>>) {
@@ -224,7 +200,8 @@ export function record(token: string, play: Play, now: number): Promise<void> {
     const period = currentPeriod(activePlays(rows));
     const last = rows[rows.length - 1];
     const data: Play = play.type === 'period' ? { ...play, period } : play;
-    await addRow(token, ordBetween(last?.ord ?? null, null), data);
+    const clockBefore = play.type === 'period' ? pause(live.clockState, now, cfg) : undefined;
+    await addRow(token, ordBetween(last?.ord ?? null, null), data, clockBefore);
 
     let next = live;
     if (play.type === 'period') {
@@ -246,7 +223,7 @@ export function undo(token: string): Promise<void> {
     await changeRow(row, { deleted: true });
     if (row.data.type !== 'period') return;
     const live = liveOf(match);
-    const clockState = pause(live.clockState, Date.now(), live.clock);
+    const clockState = row.clockBefore ?? pause(live.clockState, Date.now(), live.clock);
     await saveMatch(match, { live: { ...live, clockState, breakUntil: null } });
   });
 }
@@ -302,7 +279,7 @@ export interface MatchState {
   unsent: number;
   /** Status or clock not confirmed yet; "all sent" needs this false and `unsent` 0. */
   matchUnsent: boolean;
-  orphans: LocalPlay[];
+  orphans: Orphan[];
 }
 
 export function readMatch(token: string): Promise<MatchState | undefined> {

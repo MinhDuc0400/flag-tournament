@@ -65,7 +65,7 @@ export async function updateMatch(
 export async function replaceToken(tx: Db, tournamentId: ID, matchId: ID): Promise<void> {
   await tx
     .update(matches)
-    .set({ scorerToken: newScorerToken(), writerId: null })
+    .set({ scorerToken: newScorerToken(), writerId: null, lastPushSeq: null })
     .where(and(eq(matches.id, matchId), eq(matches.tournamentId, tournamentId)));
 }
 

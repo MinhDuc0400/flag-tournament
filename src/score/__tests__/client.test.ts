@@ -43,7 +43,7 @@ describe('api client', () => {
     await expect(scoreApi.claim('t', 'w', false)).rejects.toBeInstanceOf(NetworkError);
     respond(200, '{}');
     await expect(
-      scoreApi.push('t', { writerId: 'w', pushId: 'p', status: 'live', live: null, plays: [] }),
+      scoreApi.push('t', { writerId: 'w', pushId: 'p', seq: 1, status: 'live', live: null, plays: [] }),
     ).rejects.toBeInstanceOf(NetworkError);
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
     await expect(apiCall('me')).rejects.toBeInstanceOf(NetworkError);

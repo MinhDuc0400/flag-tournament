@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/client';
 import { activePlays } from '@/domain/play';
 import { db } from '../db';
-import { beginMatch, editPlay, openMatch, readMatch, record, setStatus } from '../matchStore';
+import { beginMatch, editPlay, openMatch, readMatch, record, setStatus, undo } from '../matchStore';
 import { backoffDelay, flush, startSync } from '../sync';
 import { context, FakeServer, liveState, resetDb, td } from './fakes';
 
@@ -272,5 +272,67 @@ describe('hai tab', () => {
     vi.stubGlobal('navigator', { locks });
     await race();
     expect(names).toEqual(['flagt.send.token', 'flagt.send.token']);
+  });
+});
+
+describe('thứ tự và request đang bay', () => {
+  it('seq tăng dần, gửi lại giữ seq, giành lại quyền vẫn tăng tiếp', async () => {
+    await record(T, td('h1'), NOW);
+    server.faults = ['offline'];
+    await flush(T, server);
+    await flush(T, server);
+    await flush(T, server);
+    server.writer = 'other';
+    await openMatch(T, server, true);
+    await flush(T, server);
+    const [a, again, b, c] = server.pushes.map((p) => p.seq);
+    expect(again).toBe(a);
+    expect(b!).toBeGreaterThan(a!);
+    expect(c!).toBeGreaterThan(b!);
+  });
+
+  it('push cũ đến muộn không ghi đè', async () => {
+    await record(T, td('h1'), NOW);
+    await flush(T, server);
+    await editPlay(T, (await state()).plays[0]!.id, td('h2'));
+    await flush(T, server);
+    await server.push(T, { ...server.pushes[0]!, pushId: 'late' });
+    expect(stored()).toEqual(['h2']);
+  });
+
+  it('hoàn tác lúc bản đầu của play đang bay: sau đó gửi tombstone', async () => {
+    await record(T, td('h1'), NOW);
+    server.during = async () => {
+      server.during = null;
+      await undo(T);
+    };
+    expect(await flush(T, server)).toBe('more');
+    expect(await flush(T, server)).toBe('sent');
+    expect(stored()).toEqual([]);
+    expect((await state()).unsent).toBe(0);
+  });
+
+  it('force claim khi còn push chưa có phản hồi: bỏ push đó, không gửi lại', async () => {
+    await record(T, td('h1'), NOW);
+    server.faults = ['offline'];
+    await flush(T, server);
+    server.writer = 'other';
+    await openMatch(T, server, true);
+    await flush(T, server);
+    expect(server.pushes[1]!.pushId).not.toBe(server.pushes[0]!.pushId);
+    expect(server.pushes[1]!.plays).toEqual([]);
+    expect((await state()).orphans).toHaveLength(1);
+  });
+
+  it('review về live lúc push đang bay thì gửi tiếp', async () => {
+    await setStatus(T, 'review');
+    server.during = async () => {
+      server.during = null;
+      await setStatus(T, 'live');
+    };
+    expect(await flush(T, server)).toBe('more');
+    expect((await state()).matchUnsent).toBe(true);
+    expect(await flush(T, server)).toBe('sent');
+    expect(server.status).toBe('live');
   });
 });

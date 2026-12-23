@@ -2,9 +2,9 @@
 import { liveQuery } from 'dexie';
 import { nanoid } from 'nanoid';
 import { ApiError, NetworkError, type ScoreApi } from '@/api/client';
-import { UnknownPlayersSchema, type ScoreSnapshot } from '@/api/contract';
+import { UnknownPlayersSchema } from '@/api/contract';
 import type { ID, Play } from '@/domain/types';
-import { db, isUnsent, rowsOf, surrender, toRow, withSendLock } from './db';
+import { db, isUnsent, rowsOf, serverCopy, settleLoss, surrender, toRow, withSendLock } from './db';
 import type { LocalMatch, LocalPlay, PendingPush } from './db';
 
 const COALESCE_MS = 300;
@@ -29,13 +29,15 @@ function nextPush(token: string): Promise<PendingPush | null> {
     if (match.status === 'final' && unsent.length === 0 && !isUnsent(match)) return null;
     const pushId = nanoid();
     const { writerId, status, live, rev } = match;
+    // Seeded from the clock so that it still goes up if this database is lost and the writer id is not.
+    const seq = Math.max(match.seq + 1, Math.floor(Date.now() / 1000));
     const pending: PendingPush = {
       pushId,
-      body: { writerId, pushId, status, live, plays: unsent.map(toRow) },
+      body: { writerId, pushId, seq, status, live, plays: unsent.map(toRow) },
       matchRev: rev,
       playRevs: Object.fromEntries(unsent.map((row) => [row.id, row.rev])),
     };
-    await db.matches.put({ ...match, pending });
+    await db.matches.put({ ...match, pending, seq });
     return pending;
   });
 }
@@ -125,17 +127,24 @@ async function lost(
   push: PendingPush,
   mode: 'taken' | 'closed',
 ): Promise<Outcome> {
-  let server: ScoreSnapshot | null = null;
-  try {
-    server = await api.peek(token, push.body.writerId);
-  } catch (err) {
-    // Without the server's copy every unsent play is set aside, which loses nothing.
-    if (!(err instanceof ApiError) && !(err instanceof NetworkError)) throw err;
-  }
+  const server = await serverCopy(api, token, push.body.writerId);
+  // Setting plays aside without seeing the server's copy would list some that it already has.
+  if (!server) return 'retry';
   return settle(token, push, async (match) => {
-    await surrender(match, server, mode);
+    await surrender(match, server.snap, mode);
     return 'idle';
   });
+}
+
+/** Finishes a hand-over that `openMatch` could not, because the server did not answer. */
+async function settleLater(token: string, api: ScoreApi, match: LocalMatch): Promise<Outcome> {
+  const server = await serverCopy(api, token, match.writerId);
+  if (!server) return 'retry';
+  await db.transaction('rw', db.matches, db.plays, db.orphans, async () => {
+    const now = await db.matches.get(token);
+    if (now?.unsettled && now.mode !== 'write') await settleLoss(now, server.snap, now.mode);
+  });
+  return 'idle';
 }
 
 async function failed(token: string, api: ScoreApi, push: PendingPush, err: unknown): Promise<Outcome> {
@@ -172,6 +181,8 @@ async function failed(token: string, api: ScoreApi, push: PendingPush, err: unkn
 /** One exchange with the server. */
 export function flush(token: string, api: ScoreApi): Promise<Outcome> {
   return withSendLock(token, async () => {
+    const match = await db.matches.get(token);
+    if (match?.unsettled) return settleLater(token, api, match);
     const push = await nextPush(token);
     if (!push) return 'idle';
     let ctx: LocalMatch['ctx'];

@@ -54,6 +54,9 @@ export class FakeServer implements ScoreApi {
   ctx = context();
   plays = new Map<string, PlayRow>();
   lastPushId: string | null = null;
+  lastPushSeq: number | null = null;
+  /** `peek` fails as if the network dropped. */
+  peekOffline = false;
   /** Token replaced: every call is 404. */
   gone = false;
   offline = false;
@@ -82,6 +85,7 @@ export class FakeServer implements ScoreApi {
   }
 
   async peek(_token: string, writerId: string) {
+    if (this.peekOffline) throw new NetworkError();
     this.reach();
     const writer = this.writer === null ? 'none' : this.writer === writerId ? 'you' : 'other';
     return { ...this.snapshot(), writer } as const;
@@ -91,6 +95,7 @@ export class FakeServer implements ScoreApi {
     this.reach();
     if (this.status === 'final') throw new ApiError('closed', 409);
     if (this.writer !== null && this.writer !== writerId && !force) throw new ApiError('taken', 409);
+    if (this.writer !== writerId) this.lastPushSeq = null;
     this.writer = writerId;
     return this.snapshot();
   }
@@ -105,6 +110,9 @@ export class FakeServer implements ScoreApi {
     if (body.pushId !== this.lastPushId) {
       if (this.status === 'final') throw new ApiError('closed', 409);
       if (this.writer !== body.writerId) throw new ApiError('taken', 409);
+      // An older push arriving late writes nothing.
+      if (this.lastPushSeq !== null && body.seq <= this.lastPushSeq)
+        return { ctx: structuredClone(this.ctx) };
       const changes =
         body.plays.length > 0 ||
         body.status !== this.status ||
@@ -115,6 +123,7 @@ export class FakeServer implements ScoreApi {
         this.status = stored.status;
         this.live = stored.live;
         this.lastPushId = stored.pushId;
+        this.lastPushSeq = stored.seq;
         this.writes.push(stored);
       }
     }

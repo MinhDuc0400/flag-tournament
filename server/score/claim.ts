@@ -104,7 +104,7 @@ export function claim(db: Db, token: string, writerId: ID, force: boolean): Prom
     if (row.status === 'final') return errorResponse('closed');
     if (row.writerId !== writerId) {
       if (row.writerId !== null && !force) return errorResponse('taken');
-      await tx.update(matches).set({ writerId }).where(eq(matches.id, row.id));
+      await tx.update(matches).set({ writerId, lastPushSeq: null }).where(eq(matches.id, row.id));
       await touch(tx, row.tournamentId);
     }
     return json(await snapshotOf(tx, row));

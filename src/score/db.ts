@@ -1,9 +1,10 @@
 /** What this device keeps of the matches it scores, and the rules shared by the store and the sync loop. */
 import Dexie, { type Table } from 'dexie';
 import { nanoid } from 'nanoid';
+import { ApiError, NetworkError, type ScoreApi } from '@/api/client';
 import type { ApiErrorCode, PushBody, ScoreContext, ScoreSnapshot } from '@/api/contract';
 import { activePlays } from '@/domain/play';
-import type { ID, LiveState, MatchStatus, PlayRow } from '@/domain/types';
+import type { ClockState, ID, LiveState, MatchStatus, PlayRow } from '@/domain/types';
 
 /** A push that has had no clear answer. It is resent exactly as it is until it gets one. */
 export interface PendingPush {
@@ -25,6 +26,10 @@ export interface LocalMatch {
   sentRev: number;
   mode: 'write' | 'taken' | 'closed';
   pending: PendingPush | null;
+  /** The `seq` of the last push built here. */
+  seq: number;
+  /** This device lost the right to write but has not yet seen what the server holds. */
+  unsettled: boolean;
   /** Why the server last refused what was sent, for the UI. */
   problem: ApiErrorCode | 'unknown' | null;
 }
@@ -33,6 +38,13 @@ export interface LocalPlay extends PlayRow {
   token: string;
   rev: number;
   sentRev: number;
+  /** On a 'period' play, never sent: the clock as it stood before it. */
+  clockBefore?: ClockState;
+}
+
+/** A set-aside version of a play; one play may have several. */
+export interface Orphan extends LocalPlay {
+  key?: number;
 }
 
 interface Lease {
@@ -45,7 +57,7 @@ export class ScoreDb extends Dexie {
   matches!: Table<LocalMatch, string>;
   plays!: Table<LocalPlay, [string, string]>;
   /** Plays that could not be sent because this device lost the right to write. */
-  orphans!: Table<LocalPlay, [string, string]>;
+  orphans!: Table<Orphan, number>;
   leases!: Table<Lease, string>;
 
   constructor() {
@@ -53,7 +65,7 @@ export class ScoreDb extends Dexie {
     this.version(1).stores({
       matches: 'token',
       plays: '[token+id], token',
-      orphans: '[token+id], token',
+      orphans: '++key, token, [token+id]',
       leases: 'token',
     });
   }
@@ -66,7 +78,7 @@ export const isUnsent = (row: { rev: number; sentRev: number }): boolean => row.
 export const byOrd = (a: PlayRow, b: PlayRow): number =>
   a.ord - b.ord || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-export async function rowsOf(table: Table<LocalPlay, [string, string]>, token: string): Promise<LocalPlay[]> {
+export async function rowsOf<T extends LocalPlay, K>(table: Table<T, K>, token: string): Promise<T[]> {
   return (await table.where('token').equals(token).toArray()).sort(byOrd);
 }
 
@@ -83,9 +95,17 @@ export function sameJson(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(right).length && keys.every((k) => sameJson(left[k], right[k]));
 }
 
+const sameRow = (a: PlayRow, b: PlayRow): boolean => sameJson(toRow(a), toRow(b));
+
+async function setAside(row: LocalPlay): Promise<void> {
+  const versions = await db.orphans.where('[token+id]').equals([row.token, row.id]).toArray();
+  if (!versions.some((version) => sameRow(version, row))) await db.orphans.add({ ...row });
+}
+
 /**
  * Stops this device writing the match and puts aside, in `orphans`, what the server does not have. Call
- * inside a transaction over matches, plays and orphans. `server` is null when it could not be asked.
+ * inside a transaction over matches, plays and orphans. `server` is null only when there is no copy to be had
+ * (the link was replaced); when the server merely cannot be reached, wait and settle later.
  */
 export async function surrender(
   match: LocalMatch,
@@ -93,7 +113,8 @@ export async function surrender(
   mode: 'taken' | 'closed',
   { move = false } = {},
 ): Promise<LocalMatch> {
-  const rows = await rowsOf(db.plays, match.token);
+  const { token } = match;
+  const rows = await rowsOf(db.plays, token);
   const held = new Map((server?.plays ?? []).map((row) => [row.id, row]));
   // A confirmed result that the server has too: there is nothing left to hand over.
   const done =
@@ -102,23 +123,73 @@ export async function surrender(
     sameJson(activePlays(rows), activePlays(server.plays));
   for (const row of rows.filter(isUnsent)) {
     const there = held.get(row.id);
-    if (done || (there && sameJson(toRow(there), toRow(row)))) {
+    if (done || (there && sameRow(there, row))) {
       await db.plays.put({ ...row, sentRev: row.rev });
       continue;
     }
     // Undone before it ever arrived: nothing to enter again.
     if (server && !there && row.deleted) continue;
-    await db.orphans.put(row);
-    if (move) await db.plays.delete([row.token, row.id]);
+    await setAside(row);
+    if (move) await db.plays.delete([token, row.id]);
+  }
+  // Set aside earlier and on the server after all: not something to enter again.
+  for (const orphan of await rowsOf(db.orphans, token)) {
+    const there = held.get(orphan.id);
+    if (done || (there && sameRow(there, orphan))) await db.orphans.delete(orphan.key!);
   }
   const next: LocalMatch = {
     ...match,
     mode,
     pending: null,
+    unsettled: false,
     sentRev: done ? match.rev : match.sentRev,
   };
   await db.matches.put(next);
   return next;
+}
+
+/** Takes the server's plays, status and clock in place of everything stored here (orphans stay). */
+export async function adopt(match: LocalMatch, snap: ScoreSnapshot): Promise<void> {
+  const { token } = match;
+  await db.plays.where('token').equals(token).delete();
+  await db.plays.bulkPut(snap.plays.map((row) => ({ ...toRow(row), token, rev: 0, sentRev: 0 })));
+  const { ctx, status, live } = snap;
+  const { rev } = match;
+  await db.matches.put({
+    ...match,
+    ctx,
+    status,
+    live,
+    sentRev: rev,
+    pending: null,
+    unsettled: false,
+    problem: null,
+  });
+}
+
+/** What the server holds: a copy, `snap: null` if the link is gone for good, or null if it cannot say now. */
+export async function serverCopy(
+  api: ScoreApi,
+  token: string,
+  writerId: ID,
+): Promise<{ snap: ScoreSnapshot | null } | null> {
+  try {
+    return { snap: await api.peek(token, writerId) };
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404 && err.code === 'not-found') return { snap: null };
+    if (err instanceof ApiError || err instanceof NetworkError) return null;
+    throw err;
+  }
+}
+
+/** Hands over after a refused claim. A closed match then shows the server's result. */
+export async function settleLoss(
+  match: LocalMatch,
+  snap: ScoreSnapshot | null,
+  mode: 'taken' | 'closed',
+): Promise<void> {
+  const stored = await surrender(match, snap, mode, { move: mode === 'taken' });
+  if (mode === 'closed' && snap) await adopt(stored, snap);
 }
 
 const LEASE_MS = 5000;

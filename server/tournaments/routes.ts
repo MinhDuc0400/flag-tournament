@@ -231,7 +231,7 @@ registerRoutes({
       if (match.stage !== 'rr' && input.home === input.away) return errorResponse('tie');
       await tx
         .update(matches)
-        .set({ manual: input, status: 'final', writerId: null })
+        .set({ manual: input, status: 'final', writerId: null, lastPushSeq: null })
         .where(eq(matches.id, match.id));
       await refreshPairings(tx, match.tournamentId);
     });
@@ -251,7 +251,7 @@ registerRoutes({
         : { status: 'scheduled' as const, live: null, lastPushId: null, lastPushAt: null };
       await tx
         .update(matches)
-        .set({ ...reset, manual: null, writerId: null })
+        .set({ ...reset, manual: null, writerId: null, lastPushSeq: null })
         .where(eq(matches.id, match.id));
       await refreshPairings(tx, match.tournamentId);
     }),

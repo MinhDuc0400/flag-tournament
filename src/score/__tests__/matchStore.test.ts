@@ -250,3 +250,141 @@ describe('useMatch', () => {
     expect(hook.result.current!.matchUnsent).toBe(true);
   });
 });
+
+describe('không hỏi được server', () => {
+  const lostFinal = async () => {
+    await open();
+    await record(T, td('h1'), NOW);
+    await setStatus(T, 'final');
+    server.faults = ['lose-reply'];
+    await flush(T, server);
+    db.close();
+    await db.open();
+    server.peekOffline = true;
+  };
+
+  it('final đã lưu, mất phản hồi, peek lỗi: chưa bỏ play nào, lần sau thì sạch', async () => {
+    await lostFinal();
+    expect(await openMatch(T, server)).toBe('closed');
+    let s = await state();
+    expect([s.match.mode, s.orphans, s.plays.length]).toEqual(['closed', [], 1]);
+    await expect(record(T, td(), NOW)).rejects.toThrow('closed');
+    expect(await flush(T, server)).toBe('retry');
+
+    server.peekOffline = false;
+    expect(await flush(T, server)).toBe('idle');
+    s = await state();
+    expect([s.match.mode, s.orphans, s.unsent, s.matchUnsent]).toEqual(['closed', [], 0, false]);
+  });
+
+  it('như trên, giải quyết bằng openMatch', async () => {
+    await lostFinal();
+    await openMatch(T, server);
+    server.peekOffline = false;
+    expect(await openMatch(T, server)).toBe('closed');
+    const s = await state();
+    expect([s.orphans, s.unsent, s.matchUnsent]).toEqual([[], 0, false]);
+  });
+
+  it.each(['openMatch', 'flush'])(
+    'push đã lưu, mất phản hồi, máy khác giành quyền, peek lỗi: không có orphan giả (%s)',
+    async (path) => {
+      await open();
+      await record(T, td('h1'), NOW);
+      server.faults = ['lose-reply'];
+      await flush(T, server);
+      server.writer = 'other';
+      server.lastPushId = 'theirs';
+      server.peekOffline = true;
+      if (path === 'openMatch') expect(await openMatch(T, server)).toBe('taken');
+      else expect(await flush(T, server)).toBe('retry');
+      expect((await state()).orphans).toEqual([]);
+      expect((await state()).plays).toHaveLength(1);
+
+      server.peekOffline = false;
+      expect(await flush(T, server)).toBe('idle');
+      const s = await state();
+      expect([s.match.mode, s.orphans, s.unsent]).toEqual(['taken', [], 0]);
+    },
+  );
+
+  it('có bản server thì xóa cả orphan cũ đã có trên đó', async () => {
+    await open();
+    await record(T, td('h1'), NOW);
+    const [mine] = (await state()).plays;
+    server.gone = true;
+    await flush(T, server);
+    expect((await state()).orphans).toHaveLength(1);
+    server.gone = false;
+    server.plays.set(mine!.id, { id: mine!.id, ord: mine!.ord, deleted: false, data: mine!.data });
+    expect(await openMatch(T, server)).toBe('write');
+    expect((await state()).orphans).toEqual([]);
+  });
+
+  it('hai phiên bản khác nhau của một play đều được giữ trong orphans', async () => {
+    await open();
+    await record(T, td('h1'), NOW);
+    server.gone = true;
+    await flush(T, server);
+    server.gone = false;
+    await db.matches.update(T, { mode: 'write' });
+    await editPlay(T, (await state()).plays[0]!.id, td('h2'));
+    server.gone = true;
+    await flush(T, server);
+    await db.matches.update(T, { mode: 'write' });
+    await flush(T, server);
+    expect((await state()).orphans.map((p) => p.data)).toEqual([td('h1'), td('h2')]);
+  });
+});
+
+describe('ban tổ chức mở lại trận', () => {
+  it.each(['review', 'scheduled'] as const)(
+    'mở lại về %s: lấy theo server, không tự gửi play đã để riêng',
+    async (status) => {
+      await open();
+      await record(T, td('h1'), NOW);
+      server.status = 'final';
+      await flush(T, server);
+      expect((await state()).match.mode).toBe('closed');
+
+      server.seed(status, [], status === 'review' ? liveState() : null);
+      server.writer = null;
+      server.pushes = [];
+      expect(await openMatch(T, server)).toBe('write');
+      let s = await state();
+      expect([s.plays, s.orphans.length, s.match.status]).toEqual([[], 1, status]);
+
+      if (status === 'review') await setStatus(T, 'live');
+      else await beginMatch(T, liveState(), NOW);
+      await record(T, td('a1'), NOW);
+      expect(await flush(T, server)).toBe('sent');
+      s = await state();
+      expect([s.unsent, s.matchUnsent, s.orphans.length]).toEqual([0, false, 1]);
+      expect([...server.plays.values()].map((p) => p.data)).toEqual([td('a1')]);
+    },
+  );
+});
+
+describe('hoàn tác sang hiệp', () => {
+  const period: Play = { type: 'period', side: 'away', period: 1 };
+
+  it('đồng hồ trở lại như trước khi sang hiệp, ở trạng thái dừng, cả sau khi mở lại trang', async () => {
+    await open();
+    await record(T, period, NOW + 60_000);
+    await flush(T, server);
+    await openMatch(T, server);
+    await undo(T);
+    const { match } = await state();
+    expect(match.live!.clockState).toEqual({ runningSince: null, remainingMs: 14 * 60_000 });
+    expect(match.live!.breakUntil).toBeNull();
+    expect(JSON.stringify(server.pushes)).not.toContain('clockBefore');
+  });
+
+  it('không có đồng hồ cũ thì chỉ dừng đồng hồ', async () => {
+    await open();
+    await insertPlay(T, null, period);
+    await undo(T);
+    const { clockState } = (await state()).match.live!;
+    expect(clockState.runningSince).toBeNull();
+  });
+});

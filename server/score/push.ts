@@ -53,7 +53,9 @@ export function push(db: Db, token: string, input: unknown, now: Date): Promise<
 
     const parsed = PushBodySchema.safeParse(input);
     if (!parsed.success) return errorResponse('invalid');
-    const { status, plays } = parsed.data;
+    const { seq, status, plays } = parsed.data;
+    // Older than what is stored: a request that was given up on and arrived late.
+    if (row.lastPushSeq !== null && seq <= row.lastPushSeq) return json(ok);
     const live = normalized(parsed.data.live);
 
     // Heartbeat: nothing to store, so the revision and every cached bundle stay as they are.
@@ -85,7 +87,7 @@ export function push(db: Db, token: string, input: unknown, now: Date): Promise<
     await upsertPlays(tx, row.id, plays);
     await tx
       .update(matches)
-      .set({ status, live, lastPushId: pushId, lastPushAt: now })
+      .set({ status, live, lastPushId: pushId, lastPushSeq: seq, lastPushAt: now })
       .where(eq(matches.id, row.id));
     if (status === 'final') await refreshPairings(tx, row.tournamentId);
     await touch(tx, row.tournamentId);
