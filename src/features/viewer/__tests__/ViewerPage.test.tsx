@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Bundle } from '@/api/contract';
+import type { Bundle, OrganizerBundle } from '@/api/contract';
+import { LEVELS } from '@/domain/statLevels';
 import { t } from '@/i18n/vi';
 import { routes } from '@/app/router';
 import type { Play } from '@/domain/types';
@@ -180,6 +181,25 @@ describe('viewer', () => {
     }
   });
 
+  it.each([
+    ['basic', false],
+    ['full', true],
+  ] as const)(
+    'at %s, lists completions and catches per match only when recorded',
+    async (level, recorded) => {
+      served.setup.stats = LEVELS.full;
+      served = withMatch(served as OrganizerBundle, 'rr1', { statsOverride: LEVELS[level] });
+      open('/v/abc/p/t1-2');
+      const matches = await screen.findByRole('region', { name: t.view.perMatch });
+      if (recorded) expect(matches).toHaveTextContent(t.score.stats.catches(1));
+      else expect(matches).not.toHaveTextContent(t.score.stats.catches(1));
+      // The grid on top counts the same matches.
+      expect(screen.getByRole('region', { name: t.view.numbers })).toHaveTextContent(
+        `${t.view.catches}${recorded ? 1 : 0}`,
+      );
+    },
+  );
+
   it('says so for an unknown player or match', async () => {
     const router = open('/v/abc/p/nobody');
     expect(await screen.findByText(t.view.noPlayer)).toBeInTheDocument();
@@ -236,6 +256,10 @@ describe('viewer', () => {
     open();
     for (const name of ['standings', 'players', 'teams', 'matches'] as const) await tab(name);
     await button(/Lượt 1 Sân 1/);
+    await button(new RegExp(t.view.back));
+    await tab('teams');
+    await click(screen.getAllByRole('button', { name: /Người 12/ })[0]!);
+    expect(await screen.findByRole('region', { name: t.view.numbers })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Đăng nhập/ })).toBeNull();
     expect(requests.length).toBeGreaterThan(0);
     for (const { url, init } of requests) {

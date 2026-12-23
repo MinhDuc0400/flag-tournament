@@ -79,6 +79,11 @@ export function effectiveClock(b: Bundle, m: MatchView): ClockConfig {
   return m.live?.clock ?? m.clockOverride ?? b.setup.clock;
 }
 
+/** Whether every offensive play was recorded. Without that, only TDs name a passer, catcher or runner. */
+export function recordsOffense(b: Bundle, m: MatchView): boolean {
+  return m.manual === null && effectiveFlags(b, m).offense;
+}
+
 /** Finished matches whose two teams are both known and still in the tournament. */
 function finished(b: Bundle): { match: MatchView; teamIds: [ID, ID] }[] {
   const known = new Set(b.setup.teams.map((team) => team.id));
@@ -154,33 +159,38 @@ export function boardsOf(b: Bundle): Board[] {
 
 export interface PlayerRecord {
   teamId: ID;
+  player: Setup['teams'][number]['players'][number];
   total: StatLine;
-  /** Only from matches that recorded every attempt, so a rate can be made of them. */
-  passing: { completions: number; attempts: number };
-  /** Confirmed matches of the player's team. `incomplete`: not all the tournament's stats were recorded. */
-  matches: { match: MatchView; line: StatLine; incomplete: boolean }[];
+  /** Only from matches that recorded every offensive play, so TDs alone do not stand for them. */
+  offense: Pick<StatLine, 'completions' | 'attempts' | 'catches' | 'runs'>;
+  /**
+   * Confirmed matches of the player's team. `incomplete`: not all the tournament's stats were recorded.
+   * `offense`: every offensive play was.
+   */
+  matches: { match: MatchView; line: StatLine; incomplete: boolean; offense: boolean }[];
 }
 
 /** One player's numbers, from the same matches as the boards. Null for a player on no roster. */
 export function playerRecord(b: Bundle, playerId: ID): PlayerRecord | null {
   const team = b.setup.teams.find((x) => x.players.some((p) => p.id === playerId));
-  if (!team) return null;
+  const player = team?.players.find((p) => p.id === playerId);
+  if (!team || !player) return null;
   const total = emptyLine();
-  const passing = { completions: 0, attempts: 0 };
+  const offense = { completions: 0, attempts: 0, catches: 0, runs: 0 };
   const matches: PlayerRecord['matches'] = [];
   for (const { match, teamIds } of finished(b)) {
     if (!teamIds.includes(team.id)) continue;
     const line = matchStats(activePlays(match.plays)).get(playerId) ?? emptyLine();
     for (const field of Object.keys(total) as (keyof StatLine)[]) total[field] += line[field];
-    const flags = effectiveFlags(b, match);
-    if (match.manual === null && flags.offense) {
-      passing.completions += line.completions;
-      passing.attempts += line.attempts;
+    const recorded = recordsOffense(b, match);
+    if (recorded) {
+      for (const field of Object.keys(offense) as (keyof typeof offense)[]) offense[field] += line[field];
     }
+    const flags = effectiveFlags(b, match);
     const incomplete =
       match.manual !== null ||
       (Object.keys(flags) as (keyof StatFlags)[]).some((k) => b.setup.stats[k] && !flags[k]);
-    matches.push({ match, line, incomplete });
+    matches.push({ match, line, incomplete, offense: recorded });
   }
-  return { teamId: team.id, total, passing, matches };
+  return { teamId: team.id, player, total, offense, matches };
 }

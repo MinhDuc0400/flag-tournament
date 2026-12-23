@@ -175,7 +175,7 @@ export function Review({ token, stage, teams, live, rows, confirmed, readOnly }:
                     <p className="truncate font-semibold">
                       #{player.jersey} {player.name}
                     </p>
-                    <p className="text-sm">{statText(stats.get(player.id)!)}</p>
+                    <p className="text-sm">{statText(stats.get(player.id)!, live.stats.offense)}</p>
                   </li>
                 ))}
               </ul>

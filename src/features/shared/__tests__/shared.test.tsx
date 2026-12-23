@@ -146,6 +146,34 @@ describe('BoxScore', () => {
     expect(screen.getByText(t.score.unknownCount(1))).toBeInTheDocument();
   });
 
+  it.each([
+    ['basic', false],
+    ['full', true],
+  ] as const)('at %s, shows completions and catches only when recorded', (level, recorded) => {
+    const bundle = withMatch(makeBundle(), 'rr1', {
+      status: 'final',
+      statsOverride: LEVELS[level],
+      plays: rows(td, runTd),
+    });
+    render(<BoxScore bundle={bundle} match={bundle.matches[0]!} />);
+    const totals = screen.getByRole('region', { name: t.box.totals });
+    const passer = screen.getByText('#1 Người 11').parentElement!;
+    const scorer = screen.getByText('#2 Người 12').parentElement!;
+    for (const [element, text] of [
+      [totals, t.score.stats.passing(1, 1)],
+      [totals, t.score.stats.catches(1)],
+      [totals, t.score.stats.runs(1)],
+      [passer, t.score.stats.passing(1, 1)],
+      [scorer, t.score.stats.catches(1)],
+      [scorer, t.score.stats.runs(1)],
+    ] as const) {
+      if (recorded) expect(element).toHaveTextContent(text);
+      else expect(element).not.toHaveTextContent(text);
+    }
+    expect(passer).toHaveTextContent(t.score.stats.passTd(1));
+    expect(scorer).toHaveTextContent(t.score.stats.td(2));
+  });
+
   it('says a typed result has no stats and shows no period table', () => {
     const bundle = withMatch(makeBundle(), 'rr1', { status: 'final', manual: { home: 20, away: 0 } });
     render(<BoxScore bundle={bundle} match={bundle.matches[0]!} />);

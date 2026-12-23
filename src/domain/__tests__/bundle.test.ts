@@ -125,7 +125,7 @@ describe('playerRecord', () => {
   const miss: Play = { type: 'incomplete', d: 'none', passer: 't1-p', side: 'home', period: 1 };
   const pass: Play = { type: 'td', r: null, passer: 't1-p', side: 'home', period: 1 };
 
-  it('sums confirmed matches, counting completions only where every attempt was recorded', () => {
+  it('sums confirmed matches, counting offensive plays only where the match recorded them', () => {
     const full = { ...setup, stats: LEVELS.full };
     const record = playerRecord(
       {
@@ -141,12 +141,13 @@ describe('playerRecord', () => {
       't1-p',
     )!;
     expect(record.teamId).toBe('t1');
+    expect(record.player.id).toBe('t1-p');
     expect(record.total.passTd).toBe(2);
-    expect(record.passing).toEqual({ completions: 1, attempts: 2 });
-    expect(record.matches.map((m) => [m.match.id, m.incomplete])).toEqual([
-      ['a', false],
-      ['b', true],
-      ['c', true],
+    expect(record.offense).toEqual({ completions: 1, attempts: 2, catches: 0, runs: 0 });
+    expect(record.matches.map((m) => [m.match.id, m.incomplete, m.offense])).toEqual([
+      ['a', false, true],
+      ['b', true, false],
+      ['c', true, false],
     ]);
   });
 

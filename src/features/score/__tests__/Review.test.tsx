@@ -40,6 +40,22 @@ describe('summary', () => {
     expect(screen.getByText(s.unknownCount(2))).toBeInTheDocument();
   });
 
+  it.each([
+    ['basic', false],
+    ['full', true],
+  ] as const)('at %s, shows completions and catches only when recorded', async (level, recorded) => {
+    renderScore(makeServer({ level, status: 'review', plays: played }));
+    const passer = (await screen.findByText('#7 Duy')).parentElement!;
+    const scorer = screen.getByText('#12 Khoa').parentElement!;
+    for (const [element, text] of [
+      [passer, s.stats.passing(1, 1)],
+      [scorer, s.stats.catches(1)],
+    ] as const) {
+      if (recorded) expect(element).toHaveTextContent(text);
+      else expect(element).not.toHaveTextContent(text);
+    }
+  });
+
   it('can go on scoring', async () => {
     renderScore(makeServer({ status: 'review', plays: played }));
     await tap(s.resume);

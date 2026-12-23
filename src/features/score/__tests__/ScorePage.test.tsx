@@ -26,6 +26,14 @@ describe('page states', () => {
     expect(await findButton(s.actions.pull)).toBeInTheDocument();
   });
 
+  it('asks search engines to stay away', async () => {
+    const view = renderScore(makeServer());
+    await findButton(s.actions.pull);
+    expect(document.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+    view.unmount();
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+  });
+
   it('says when the link does not work', async () => {
     const server = makeServer();
     server.gone = true;

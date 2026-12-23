@@ -1,5 +1,5 @@
 /** One match in numbers: score by period, what each team did, then each player. */
-import { effectiveClock, type Bundle, type MatchView } from '@/domain/bundle';
+import { effectiveClock, recordsOffense, type Bundle, type MatchView } from '@/domain/bundle';
 import { activePlays, other, scoreByPeriod } from '@/domain/play';
 import { emptyLine, matchStats } from '@/domain/stats';
 import type { ID, Play, Side } from '@/domain/types';
@@ -25,6 +25,7 @@ function byTeam(play: Play): Play {
 export function BoxScore({ bundle, match }: { bundle: Bundle; match: MatchView }) {
   const plays = activePlays(match.plays);
   const { periods } = effectiveClock(bundle, match);
+  const offense = recordsOffense(bundle, match);
   const byPeriod = scoreByPeriod(plays);
   const stats = matchStats(plays);
   const totals = matchStats(plays.map(byTeam));
@@ -73,7 +74,7 @@ export function BoxScore({ bundle, match }: { bundle: Bundle; match: MatchView }
             {SIDES.map((side) => (
               <div key={side} className="border-t border-ink/15 py-1">
                 <p className="break-words font-semibold">{sideName(bundle, match, side)}</p>
-                <p className="text-sm">{statText(totals.get(asTeam(side)) ?? emptyLine())}</p>
+                <p className="text-sm">{statText(totals.get(asTeam(side)) ?? emptyLine(), offense)}</p>
               </div>
             ))}
           </section>
@@ -94,7 +95,7 @@ export function BoxScore({ bundle, match }: { bundle: Bundle; match: MatchView }
                         <p className="break-words font-semibold">
                           #{player.jersey} {player.name}
                         </p>
-                        <p className="text-sm">{statText(stats.get(player.id)!)}</p>
+                        <p className="text-sm">{statText(stats.get(player.id)!, offense)}</p>
                       </li>
                     ))}
                   </ul>

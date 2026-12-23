@@ -12,9 +12,9 @@ import { BackButton } from './BackButton';
 import { useViewerBundle } from './ViewerLayout';
 
 /** Each number the tournament records, by name. */
-function numbers(bundle: Bundle, { total, passing }: PlayerRecord) {
+function numbers(bundle: Bundle, { total, offense }: PlayerRecord) {
   const flags = bundle.setup.stats;
-  const { completions, attempts } = passing;
+  const { completions, attempts, catches, runs } = offense;
   const list: ([string, string | number, string?] | false)[] = [
     [t.boards.names.passTd, total.passTd],
     [t.boards.names.td, tds(total), t.boards.tdKinds(total.catchTd, total.runTd, total.defTd)],
@@ -23,8 +23,8 @@ function numbers(bundle: Bundle, { total, passing }: PlayerRecord) {
     flags.pull && [t.boards.names.pull, total.pulls],
     flags.int && [t.boards.names.int, total.ints],
     flags.sack && [t.boards.names.sack, total.sacks],
-    flags.offense && [t.view.catches, total.catches],
-    flags.offense && [t.view.runs, total.runs],
+    flags.offense && [t.view.catches, catches],
+    flags.offense && [t.view.runs, runs],
     flags.offense &&
       attempts > 0 && [
         t.view.completion,
@@ -41,7 +41,7 @@ function Matches({ bundle, record }: { bundle: Bundle; record: PlayerRecord }) {
   if (record.matches.length === 0) return <p>{t.view.noMatch}</p>;
   return (
     <ul>
-      {record.matches.map(({ match, line, incomplete }) => {
+      {record.matches.map(({ match, line, incomplete, offense }) => {
         const score = shownScore(match)!;
         const side = match.homeId === record.teamId ? 'away' : 'home';
         const own = side === 'away' ? 'home' : 'away';
@@ -51,7 +51,7 @@ function Matches({ bundle, record }: { bundle: Bundle; record: PlayerRecord }) {
               <span className="block break-words font-semibold">
                 {matchName(match)} · {sideName(bundle, match, side)} · {score[own]}–{score[side]}
               </span>
-              <span className="block text-sm">{statText(line) || t.view.nothing}</span>
+              <span className="block text-sm">{statText(line, offense) || t.view.nothing}</span>
               {incomplete && (
                 <span className="block text-sm font-semibold text-[#8a5a00]">{t.view.incomplete}</span>
               )}
@@ -65,8 +65,8 @@ function Matches({ bundle, record }: { bundle: Bundle; record: PlayerRecord }) {
 
 function Player({ bundle, id }: { bundle: Bundle; id: ID }) {
   const record = playerRecord(bundle, id);
-  const player = bundle.setup.teams.flatMap((team) => team.players).find((p) => p.id === id);
-  if (!record || !player) return <p className="text-lg font-semibold">{t.view.noPlayer}</p>;
+  if (!record) return <p className="text-lg font-semibold">{t.view.noPlayer}</p>;
+  const { player } = record;
   const missing = record.matches.filter((m) => m.incomplete).map((m) => matchName(m.match));
   return (
     <>
