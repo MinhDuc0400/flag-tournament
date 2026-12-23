@@ -239,6 +239,14 @@ describe('editing a finished match', () => {
     expect(screen.getByRole('button', { name: t.edit.cancel })).toBeInTheDocument();
   });
 
+  it('has no empty bar under an open play form', async () => {
+    show(new FakeDay(final()), '/m/rr1');
+    await tap(t.edit.start);
+    expect(document.querySelector('.sticky')).not.toBeNull();
+    await tap(/Extra point 1 điểm/);
+    expect(document.querySelector('.sticky')).toBeNull();
+  });
+
   it('retries with the new revision when this match did not change', async () => {
     const api = new FakeDay(final());
     show(api, '/m/rr1');

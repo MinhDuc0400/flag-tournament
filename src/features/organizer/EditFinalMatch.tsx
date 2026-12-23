@@ -167,33 +167,35 @@ export function EditFinalMatch({
         onInsert={insert}
         onForm={setForm}
       />
-      <div className="sticky bottom-0 flex flex-col gap-2 bg-white py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        {changed && !saving && (
-          <>
-            <ErrorBanner>{t.edit.changed}</ErrorBanner>
-            {form === 'closed' && (
-              <Button onClick={() => (dirty ? setAsking('reload') : reset())}>{t.edit.reload}</Button>
-            )}
-          </>
-        )}
-        {error && !changed && <ErrorBanner>{error}</ErrorBanner>}
-        {/* A play's own form has its own buttons. */}
-        {form === 'closed' && (
-          <div className="grid grid-cols-2 gap-2">
-            <Button size="lg" disabled={saving} onClick={() => (dirty ? setAsking('cancel') : close())}>
-              {t.edit.cancel}
-            </Button>
-            <Button
-              size="lg"
-              variant="primary"
-              disabled={!dirty || saving || changed}
-              onClick={() => void save()}
-            >
-              {saving ? t.edit.saving : t.edit.save}
-            </Button>
-          </div>
-        )}
-      </div>
+      {/* No bar at all when it would be empty: a play's own form has its own buttons. */}
+      {(form === 'closed' || (changed && !saving) || (error && !changed)) && (
+        <div className="sticky bottom-0 flex flex-col gap-2 bg-white py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          {changed && !saving && (
+            <>
+              <ErrorBanner>{t.edit.changed}</ErrorBanner>
+              {form === 'closed' && (
+                <Button onClick={() => (dirty ? setAsking('reload') : reset())}>{t.edit.reload}</Button>
+              )}
+            </>
+          )}
+          {error && !changed && <ErrorBanner>{error}</ErrorBanner>}
+          {form === 'closed' && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button size="lg" disabled={saving} onClick={() => (dirty ? setAsking('cancel') : close())}>
+                {t.edit.cancel}
+              </Button>
+              <Button
+                size="lg"
+                variant="primary"
+                disabled={!dirty || saving || changed}
+                onClick={() => void save()}
+              >
+                {saving ? t.edit.saving : t.edit.save}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
       {asking && (
         <ConfirmSheet
           title={t.edit.leaveTitle}
