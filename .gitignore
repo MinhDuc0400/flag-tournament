@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+.DS_Store
+playwright-report/
+test-results/
+*.tsbuildinfo
+.idea/
+.data/
+api/_bundle/
+.env*.local
+.env
+.superpowers/
