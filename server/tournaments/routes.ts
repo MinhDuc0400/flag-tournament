@@ -27,11 +27,13 @@ import { errorResponse, json } from '../http/respond';
 import { bundleById, loadBundle, loadBundles, SNAPSHOT, type TournamentRow } from './bundle';
 import {
   playersOfMatch,
-  playsAllowed,
   refreshPairings,
+  repeatsId,
   replacePlays,
   replaceSchedule,
   replaceToken,
+  unknownPlayers,
+  unknownPlayersResponse,
   updateMatch,
 } from './matches';
 import { publicBundle } from './publicBundle';
@@ -243,9 +245,13 @@ registerRoutes({
         .from(plays)
         .where(and(eq(plays.matchId, match.id), eq(plays.deleted, false)))
         .limit(1);
+      // Back to scheduled means never started: what the scorer sent before goes too.
+      const reset = play
+        ? { status: 'review' as const }
+        : { status: 'scheduled' as const, live: null, lastPushId: null, lastPushAt: null };
       await tx
         .update(matches)
-        .set({ manual: null, status: play ? 'review' : 'scheduled', writerId: null })
+        .set({ ...reset, manual: null, writerId: null })
         .where(eq(matches.id, match.id));
       await refreshPairings(tx, match.tournamentId);
     }),
@@ -260,9 +266,9 @@ registerRoutes({
       if (bundle.rev !== input.rev) return errorResponse('stale');
       const view = bundle.matches.find((m) => m.id === match.id);
       if (!view) return errorResponse('not-found');
-      if (!playsAllowed(view.plays, input.plays, playersOfMatch(bundle, view))) {
-        return errorResponse('invalid');
-      }
+      if (repeatsId(input.plays)) return errorResponse('invalid');
+      const unknown = unknownPlayers(view.plays, input.plays, playersOfMatch(bundle, view));
+      if (unknown.length > 0) return unknownPlayersResponse(unknown);
       const score = matchScore({ ...view, plays: input.plays });
       if (view.stage !== 'rr' && score.home === score.away) return errorResponse('tie');
       await replacePlays(tx, match.id, input.plays);

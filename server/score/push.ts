@@ -9,18 +9,25 @@ import type { Db } from '../db/client';
 import { matches } from '../db/schema';
 import { errorResponse, json } from '../http/respond';
 import { bundleById } from '../tournaments/bundle';
-import { playersOfMatch, playsAllowed, refreshPairings, upsertPlays } from '../tournaments/matches';
+import {
+  playersOfMatch,
+  refreshPairings,
+  repeatsId,
+  unknownPlayers,
+  unknownPlayersResponse,
+  upsertPlays,
+} from '../tournaments/matches';
 import { touch } from '../tournaments/setupRepo';
 import { contextOf, lockByToken, viewOf } from './claim';
 
 const normalized = (live: LiveState | null): LiveState | null =>
   live && { ...live, stats: normalizeFlags(live.stats) };
 
-/** Starting quarterbacks that were not already stored must be on one of the two rosters. */
-function startQbAllowed(stored: LiveState | null, next: LiveState | null, players: Set<string>): boolean {
-  return (['home', 'away'] as const).every((side) => {
+/** Starting quarterbacks that were not already stored and are on neither roster. */
+function unknownStartQbs(stored: LiveState | null, next: LiveState | null, players: Set<string>): string[] {
+  return (['home', 'away'] as const).flatMap((side) => {
     const qb = next?.startQb[side] ?? null;
-    return qb === null || qb === stored?.startQb[side] || players.has(qb);
+    return qb === null || qb === stored?.startQb[side] || players.has(qb) ? [] : [qb];
   });
 }
 
@@ -65,13 +72,14 @@ export function push(db: Db, token: string, input: unknown, now: Date): Promise<
       return errorResponse('invalid');
     }
     const players = playersOfMatch(bundle, match);
-    if (
-      merged.size > MAX_PLAYS ||
-      !playsAllowed(match.plays, plays, players) ||
-      !startQbAllowed(match.live, live, players)
-    ) {
-      return errorResponse('invalid');
-    }
+    if (merged.size > MAX_PLAYS || repeatsId(plays)) return errorResponse('invalid');
+    const unknown = [
+      ...new Set([
+        ...unknownPlayers(match.plays, plays, players),
+        ...unknownStartQbs(match.live, live, players),
+      ]),
+    ];
+    if (unknown.length > 0) return unknownPlayersResponse(unknown);
     if (status === 'final' && !canConfirm(match.stage, active)) return errorResponse('tie');
 
     await upsertPlays(tx, row.id, plays);

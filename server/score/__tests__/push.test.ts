@@ -118,6 +118,36 @@ describe('gửi play', () => {
     );
   });
 
+  it('cầu thủ lạ: details liệt kê id của play và QB xuất phát', async () => {
+    const own = b.setup.teams[0]!.players[0]!.id;
+    const stranger = b.setup.teams[2]!.players[0]!.id;
+    const res = await push(
+      t,
+      token,
+      body({
+        live: { ...live, startQb: { home: 'gone-qb', away: stranger } },
+        plays: [row('p1', td('home', own)), row('p2', td('home', stranger), 2)],
+      }),
+    );
+    expect([res.status, await res.json()]).toEqual([
+      422,
+      { error: 'invalid', details: { unknownPlayers: [stranger, 'gone-qb'] } },
+    ]);
+    expect((await current()).plays).toEqual([]);
+  });
+
+  it('gửi lại pushId đã lưu sau khi máy khác giành quyền: 200, không ghi; push mới 409 taken', async () => {
+    const first = body({ plays: [row('p1')] });
+    await pushed(await push(t, token, first));
+    expect((await claim(t, token, 'B', true)).status).toBe(200);
+    const before = await get(t, b.id);
+    await pushed(await push(t, token, { ...first, plays: [row('p1'), row('p2', td(), 2)] }));
+    const after = await get(t, b.id);
+    expect(after.rev).toBe(before.rev);
+    expect(matchByKey(after, 'rr1')).toEqual(matchByKey(before, 'rr1'));
+    await refused(await push(t, token, body({ plays: [row('p3', td(), 3)] })), 409, 'taken');
+  });
+
   it('giới hạn kích thước: 422 invalid, không ghi gì', async () => {
     const adjust = (delta: number, reason = ''): Play => ({
       type: 'adjust',

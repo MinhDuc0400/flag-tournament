@@ -2,7 +2,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { and, eq, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import type { MatchView, OrganizerBundle, PatchMatchBody } from '@/api/contract';
+import type { MatchView, OrganizerBundle, PatchMatchBody, UnknownPlayers } from '@/api/contract';
 import { resolvePairings } from '@/domain/bracket';
 import { bracketOf, tableOf } from '@/domain/bundle';
 import { buildSchedule, type SlotRef } from '@/domain/schedule';
@@ -11,6 +11,7 @@ import { normalizeFlags } from '@/domain/statLevels';
 import type { ID, Play, PlayRow, Who } from '@/domain/types';
 import type { Db } from '../db/client';
 import { matches, plays } from '../db/schema';
+import { errorResponse } from '../http/respond';
 import { bundleById } from './bundle';
 
 const TOKEN_LENGTH = 32;
@@ -85,18 +86,24 @@ function namedPlayers(play: Play): ID[] {
   return [r, d, passer].filter((who): who is ID => who != null && who !== 'out' && who !== 'none');
 }
 
+export const repeatsId = (rows: PlayRow[]): boolean =>
+  new Set(rows.map((row) => row.id)).size !== rows.length;
+
 /**
- * Whether `incoming` can go into a match that has `stored`: no id twice, and every new or changed play
- * names only players of the match. A play stored earlier stays valid even if its player has left.
+ * Who `incoming` names that is on neither team of the match, looking at new or changed plays only: a play
+ * stored earlier stays valid even if its player has left.
  */
-export function playsAllowed(stored: PlayRow[], incoming: PlayRow[], players: Set<ID>): boolean {
-  if (new Set(incoming.map((row) => row.id)).size !== incoming.length) return false;
+export function unknownPlayers(stored: PlayRow[], incoming: PlayRow[], players: Set<ID>): ID[] {
   const before = new Map(stored.map((row) => [row.id, row.data]));
-  return incoming.every(
-    (row) =>
-      isDeepStrictEqual(before.get(row.id), row.data) ||
-      namedPlayers(row.data).every((id) => players.has(id)),
-  );
+  const named = incoming
+    .filter((row) => !isDeepStrictEqual(before.get(row.id), row.data))
+    .flatMap((row) => namedPlayers(row.data));
+  return [...new Set(named.filter((id) => !players.has(id)))];
+}
+
+export function unknownPlayersResponse(ids: ID[]): Response {
+  const details: UnknownPlayers = { unknownPlayers: ids };
+  return errorResponse('invalid', undefined, details);
 }
 
 /** Adds the rows, overwriting those with the same id. Ids must not repeat. */

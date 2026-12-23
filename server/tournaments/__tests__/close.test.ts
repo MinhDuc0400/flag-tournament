@@ -103,6 +103,28 @@ describe('clearManual', () => {
     expect(matchByKey(next, 'rr1')).toMatchObject({ status: 'review', manual: null });
   });
 
+  it('về scheduled thì xóa live, lastPushId và lastPushAt', async () => {
+    const stored = async () =>
+      (
+        await t.db
+          .select()
+          .from(matches)
+          .where(eq(matches.id, id('rr1')))
+      )[0]!;
+    await pushed(await play(t, tokenOf(b, 'rr1'), 'live', []));
+    await ok(await manual('rr1', 1, 0));
+    const before = await stored();
+    expect([before.live, before.lastPushId, before.lastPushAt]).not.toContain(null);
+
+    await ok(await unmanual('rr1'));
+    expect(await stored()).toMatchObject({
+      status: 'scheduled',
+      live: null,
+      lastPushId: null,
+      lastPushAt: null,
+    });
+  });
+
   it('trận không có manual thì 409 locked', async () => {
     await refused(await unmanual('rr1'), 409, 'locked');
     await pushed(await play(t, tokenOf(b, 'rr1'), 'final', [row('p1')]));
@@ -113,6 +135,20 @@ describe('clearManual', () => {
 
 describe('editPlays', () => {
   const player = (team: number, n = 0) => b.setup.teams[team]!.players[n]!.id;
+
+  it('cầu thủ lạ: 422 kèm danh sách id, không ghi', async () => {
+    await pushed(await play(t, tokenOf(b, 'rr1'), 'final', [row('p1')]));
+    const res = await edit('rr1', [
+      row('p1', td('home', player(2))),
+      row('p2', { type: 'qb', side: 'home', period: 1, r: 'gone' }, 2),
+      row('p3', td('home', player(2)), 3),
+    ]);
+    expect([res.status, await res.json()]).toEqual([
+      422,
+      { error: 'invalid', details: { unknownPlayers: [player(2), 'gone'] } },
+    ]);
+    expect((await current()).plays).toEqual([row('p1')]);
+  });
 
   it('đổi người ghi TD, thay cả danh sách, trận vẫn final', async () => {
     await pushed(

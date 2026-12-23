@@ -48,7 +48,10 @@ export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
 export const ApiErrorSchema = z.object({
   error: ApiErrorCodeSchema,
   message: z.string().optional(),
-  /** `locked`: the locked keys; `invalid` from makeSchedule: `SetupIssue[]`. */
+  /**
+   * `locked`: the locked keys; `invalid` from makeSchedule: `SetupIssue[]`; `invalid` from scorePush and
+   * editPlays over players on neither team: `UnknownPlayers`.
+   */
   details: z.unknown().optional(),
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;
@@ -318,6 +321,10 @@ export interface PushBody {
 export interface PushOk {
   ctx: ScoreContext;
 }
+
+/** Who the plays or starting quarterbacks named that the client must replace before sending again. */
+export const UnknownPlayersSchema = z.object({ unknownPlayers: z.array(IdSchema) });
+export type UnknownPlayers = z.infer<typeof UnknownPlayersSchema>;
 
 export const ClaimBodySchema = z.object({ writerId: IdSchema, force: z.boolean() }).strict();
 /** Enough of a push to decide whether this device may write at all. */
