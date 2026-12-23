@@ -1,7 +1,11 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '../../test/testDb';
 import { createNeonDb, createNeonPool, rowsOf } from '../client';
+import { migrationsFolder } from '../paths';
 
 describe('server db', () => {
   it('migrations create the auth and tournament tables on PGlite', async () => {
@@ -23,6 +27,22 @@ describe('server db', () => {
       'user',
       'verification',
     ]);
+  });
+
+  it('keeps tournaments from before archiving as active ones', async () => {
+    const pg = new PGlite();
+    const files = readdirSync(migrationsFolder)
+      .filter((name) => name.endsWith('.sql'))
+      .sort();
+    const apply = (names: string[]) =>
+      Promise.all(names.map((name) => pg.exec(readFileSync(join(migrationsFolder, name), 'utf8'))));
+    await apply(files.slice(0, 3));
+    await pg.exec(`insert into "user" (id, name, email) values ('u', 'n', 'e');
+      insert into tournaments (id, owner_id, config, view_slug, rev) values ('t', 'u', '{}', 's', 7)`);
+    await apply(files.slice(3));
+    const { rows } = await pg.query('select rev, archived_at, deleted_at from tournaments');
+    expect(rows).toEqual([{ rev: 7, archived_at: null, deleted_at: null }]);
+    await pg.close();
   });
 
   it('survives an idle connection being closed, without logging the connection', () => {

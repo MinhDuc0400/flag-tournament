@@ -42,6 +42,8 @@ export const ApiErrorCodeSchema = z.enum([
   'locked',
   'tie',
   'invalid',
+  /** The tournament is archived or deleted. */
+  'read-only',
 ]);
 export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
 
@@ -235,7 +237,11 @@ const bundleShape = {
 /** Also what `GET /api/public/:slug` returns, with every `personId` null. */
 export const BundleSchema: z.ZodType<Bundle> = z.object(bundleShape);
 
+export const TournamentStateSchema = z.enum(['active', 'archived', 'deleted']);
+export type TournamentState = z.infer<typeof TournamentStateSchema>;
+
 export interface OrganizerBundle extends Bundle {
+  state: TournamentState;
   viewSlug: string;
   /** Match id to scorer token. */
   tokens: Record<ID, string>;
@@ -244,6 +250,7 @@ export interface OrganizerBundle extends Bundle {
 }
 export const OrganizerBundleSchema: z.ZodType<OrganizerBundle> = z.object({
   ...bundleShape,
+  state: TournamentStateSchema,
   viewSlug: z.string(),
   tokens: z.record(z.string()),
   held: z.array(IdSchema),
@@ -257,6 +264,7 @@ export const TournamentItemSchema = z.object({
   /** A schedule has been made. */
   scheduled: z.boolean(),
   finished: z.boolean(),
+  state: TournamentStateSchema,
 });
 export type TournamentItem = z.infer<typeof TournamentItemSchema>;
 export const TournamentListSchema = z.object({ items: z.array(TournamentItemSchema) });
@@ -268,6 +276,9 @@ export const PeopleListSchema = z.object({
 export type PeopleList = z.infer<typeof PeopleListSchema>;
 
 export const EmptyBodySchema = z.object({}).strict();
+export const TournamentActionSchema = z.enum(['archive', 'unarchive', 'delete', 'restore']);
+export type TournamentAction = z.infer<typeof TournamentActionSchema>;
+export const SetStateBodySchema = z.object({ action: TournamentActionSchema }).strict();
 export const SaveSetupBodySchema = z.object({ rev: z.number().int(), setup: SetupSchema }).strict();
 export const MakeScheduleBodySchema = z.object({ rev: z.number().int() }).strict();
 export const PatchMatchBodySchema = z

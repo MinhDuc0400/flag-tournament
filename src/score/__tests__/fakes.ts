@@ -60,6 +60,8 @@ export class FakeServer implements ScoreApi {
   /** Token replaced: every call is 404. */
   gone = false;
   offline = false;
+  /** Tournament deleted: every call is 410. */
+  deleted = false;
   /** Every body that reached `push`, delivered or not. */
   pushes: PushBody[] = [];
   /** Bodies that were stored. */
@@ -71,6 +73,7 @@ export class FakeServer implements ScoreApi {
   private reach(): void {
     if (this.offline) throw new NetworkError();
     if (this.gone) throw new ApiError('not-found', 404);
+    if (this.deleted) throw new ApiError('gone', 410);
   }
 
   private snapshot(): ScoreSnapshot {

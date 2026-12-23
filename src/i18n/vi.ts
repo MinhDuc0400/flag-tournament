@@ -71,6 +71,8 @@ export const t = {
     keepOpen: 'Đã lưu trên máy. Giữ trang này mở tới khi gửi xong.',
     problemTie: 'Máy chủ không nhận kết quả hòa ở trận này. Đá hiệp phụ rồi xác nhận lại.',
     problem: 'Máy chủ chưa nhận. Play vẫn còn trên máy này, hãy gọi ban tổ chức.',
+    gone: 'Giải này đã bị xóa. Play vẫn còn trên máy này và sẽ tự gửi khi giải được khôi phục.',
+    goneNew: 'Giải này đã bị xóa. Hãy hỏi ban tổ chức.',
     // Before the match
     firstOffense: 'Đội tấn công trước',
     qbOf: (team: string) => `QB ${team}`,

@@ -25,6 +25,11 @@ describe('SyncBadge', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(`${s.unsent(1)}. ${s.problem}`);
   });
 
+  it.each([0, 2])('says the tournament is deleted with %i plays unsent', (unsent) => {
+    render(<SyncBadge unsent={unsent} matchUnsent={false} status="live" problem="gone" />);
+    expect(screen.getByRole('alert')).toHaveTextContent(s.gone);
+  });
+
   it('raises no alarm over a refused heartbeat when nothing is waiting', () => {
     render(<SyncBadge unsent={0} matchUnsent={false} status="live" problem="invalid" />);
     expect(screen.queryByRole('alert')).toBeNull();

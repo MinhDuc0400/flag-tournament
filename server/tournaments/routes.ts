@@ -9,12 +9,13 @@ import {
   PatchMatchBodySchema,
   PicksBodySchema,
   SaveSetupBodySchema,
+  SetStateBodySchema,
   type PeopleList,
   type SessionUser,
+  type TournamentAction,
   type TournamentList,
 } from '@/api/contract';
-import { finalRanking } from '@/domain/bracket';
-import { bracketOf, matchScore, tableOf, usedPlayers } from '@/domain/bundle';
+import { matchScore, usedPlayers } from '@/domain/bundle';
 import { lockedChanges, validateSetup, type Setup } from '@/domain/setup';
 import type { ID } from '@/domain/types';
 import type { Db } from '../db/client';
@@ -22,7 +23,15 @@ import { matches, people, plays, referees, teams, tournaments } from '../db/sche
 import { registerRoutes, type Handler, type HandlerCtx } from '../http/app';
 import { requireUser } from '../http/guards';
 import { errorResponse, json } from '../http/respond';
-import { bundleById, loadBundle, loadBundles, SNAPSHOT, type TournamentRow } from './bundle';
+import {
+  bundleById,
+  isFinished,
+  loadBundle,
+  loadBundles,
+  SNAPSHOT,
+  stateOf,
+  type TournamentRow,
+} from './bundle';
 import {
   playersOfMatch,
   refreshPairings,
@@ -59,7 +68,8 @@ const paramId = (params: Record<string, string>): string | null => {
 
 /**
  * Runs `change` with the tournament locked, then bumps the revision and returns the new bundle.
- * A response from `change` (an error) is returned instead; it must come before any write.
+ * A response from `change` (an error) is returned instead; it must come before any write. An archived or
+ * deleted tournament is refused before `change` sees it.
  */
 async function write(
   db: Db,
@@ -70,6 +80,7 @@ async function write(
   return db.transaction(async (tx) => {
     const row = await lockTournament(tx, tournamentId, ownerId);
     if (!row) return errorResponse('not-found');
+    if (stateOf(row) !== 'active') return errorResponse('read-only');
     const refused = await change(tx, row);
     if (refused) return refused;
     await touch(tx, row.id);
@@ -97,6 +108,23 @@ async function writeMatch(
 
 const started = (list: { status: string }[]): boolean => list.some((m) => m.status !== 'scheduled');
 
+type StateChange = Partial<Pick<TournamentRow, 'archivedAt' | 'deletedAt'>>;
+
+/** What `action` changes, null if it is in effect already, or why it is refused. */
+async function stateChange(
+  tx: Db,
+  row: TournamentRow,
+  action: TournamentAction,
+  now: Date,
+): Promise<StateChange | Response | null> {
+  if (action === 'delete') return row.deletedAt ? null : { deletedAt: now };
+  if (action === 'restore') return row.deletedAt ? { deletedAt: null } : null;
+  if (row.deletedAt) return errorResponse('read-only');
+  if (action === 'unarchive') return row.archivedAt ? { archivedAt: null } : null;
+  if (row.archivedAt) return null;
+  return isFinished(await loadBundle(tx, row)) ? { archivedAt: now } : errorResponse('locked');
+}
+
 registerRoutes({
   listTournaments: signedIn(async ({ deps, user }) =>
     deps.db.transaction(async (tx) => {
@@ -113,12 +141,8 @@ registerRoutes({
           date: b.setup.date,
           started: started(b.matches),
           scheduled: b.matches.length > 0,
-          finished:
-            finalRanking(
-              bracketOf(b),
-              tableOf(b),
-              b.setup.teams.map((team) => team.id),
-            ) !== null,
+          finished: isFinished(b),
+          state: b.state,
         })),
       };
       return json(body);
@@ -142,6 +166,24 @@ registerRoutes({
       if (!row || row.ownerId !== user.id) return errorResponse('not-found');
       return json(await loadBundle(tx, row));
     }, SNAPSHOT);
+  }),
+
+  setTournamentState: signedIn(async ({ req, params, deps, user }) => {
+    const id = paramId(params);
+    if (!id) return errorResponse('not-found');
+    const input = await parseBody(req, SetStateBodySchema);
+    if (input instanceof Response) return input;
+    return deps.db.transaction(async (tx) => {
+      const row = await lockTournament(tx, id, user.id);
+      if (!row) return errorResponse('not-found');
+      const change = await stateChange(tx, row, input.action, deps.now());
+      if (change instanceof Response) return change;
+      if (change) {
+        await tx.update(tournaments).set(change).where(eq(tournaments.id, row.id));
+        await touch(tx, row.id);
+      }
+      return json(await bundleById(tx, row.id));
+    });
   }),
 
   getMatch: signedIn(async ({ params, deps, user }) => {

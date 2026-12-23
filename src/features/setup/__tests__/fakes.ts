@@ -1,5 +1,5 @@
 /** An organizer API in memory with the server's rules for revisions, locks and person ids. */
-import type { OrganizerBundle, TournamentItem } from '@/api/contract';
+import type { OrganizerBundle, TournamentAction, TournamentItem } from '@/api/contract';
 import { ApiError, NetworkError } from '@/api/client';
 import { usedPlayers } from '@/domain/bundle';
 import { buildSchedule } from '@/domain/schedule';
@@ -48,7 +48,17 @@ export class FakeOrganizer implements OrganizerApi {
   private gate: Promise<void> | null = null;
 
   constructor(setup: Setup = defaultSetup(newId, '2026-12-24')) {
-    this.bundle = { id: 't1', rev: 1, setup, picks: [], matches: [], viewSlug: 'v', tokens: {}, held: [] };
+    this.bundle = {
+      id: 't1',
+      rev: 1,
+      state: 'active',
+      setup,
+      picks: [],
+      matches: [],
+      viewSlug: 'v',
+      tokens: {},
+      held: [],
+    };
   }
 
   /** Holds saves until the returned function is called. */
@@ -155,6 +165,13 @@ export class FakeOrganizer implements OrganizerApi {
 
   async create() {
     this.check();
+    return this.copy();
+  }
+
+  async setState(_id: string, action: TournamentAction) {
+    this.check();
+    const state = action === 'archive' ? 'archived' : action === 'delete' ? 'deleted' : 'active';
+    this.bundle = { ...this.bundle, rev: this.bundle.rev + 1, state };
     return this.copy();
   }
 

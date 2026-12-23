@@ -160,6 +160,15 @@ async function failed(token: string, api: ScoreApi, push: PendingPush, err: unkn
   // Not the API speaking (a proxy or a portal): treat like no answer.
   if (code === 'unknown') return 'retry';
 
+  // The tournament is deleted and may be restored. An earlier try of this push may have been stored, so it
+  // stays as it is: a result the server already has is then recognised instead of refused as closed.
+  if (status === 410 && code === 'gone') {
+    return settle(token, push, async (match) => {
+      await db.matches.put({ ...match, problem: code });
+      return 'refused';
+    });
+  }
+
   // A clear refusal: nothing was stored, so the next attempt is a new push of the same data.
   const unknown = UnknownPlayersSchema.safeParse(err.details);
   return settle(token, push, async (match) => {

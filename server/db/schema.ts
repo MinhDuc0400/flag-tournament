@@ -94,6 +94,10 @@ export const tournaments = pgTable(
     viewSlug: text('view_slug').notNull().unique(),
     picks: jsonb('picks').$type<ID[][]>().notNull().default([]),
     rev: integer('rev').notNull(),
+    /** Read only, out of the main list. Kept when an archived tournament is deleted. */
+    archivedAt: ts('archived_at'),
+    /** Read only, and its links stop working. Rows are never removed. */
+    deletedAt: ts('deleted_at'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },

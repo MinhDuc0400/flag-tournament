@@ -57,6 +57,7 @@ export function makeBundle(format: Format = 'rrFinal'): OrganizerBundle {
     setup,
     picks: [],
     matches,
+    state: 'active',
     viewSlug: 'view-slug',
     tokens: Object.fromEntries(matches.map((m) => [m.id, `tok-${m.id}`])),
     held: [],

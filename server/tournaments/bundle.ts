@@ -1,6 +1,8 @@
 /** Reads tournaments into bundles with a fixed number of queries, however many matches there are. */
 import { asc, eq, inArray } from 'drizzle-orm';
-import type { MatchView, OrganizerBundle } from '@/api/contract';
+import type { MatchView, OrganizerBundle, TournamentState } from '@/api/contract';
+import { finalRanking } from '@/domain/bracket';
+import { bracketOf, tableOf } from '@/domain/bundle';
 import type { Db } from '../db/client';
 import { matches, plays, referees, roster, teams, tournaments } from '../db/schema';
 
@@ -10,6 +12,17 @@ export const SNAPSHOT = { isolationLevel: 'repeatable read', accessMode: 'read o
 export type TournamentRow = typeof tournaments.$inferSelect;
 type MatchRow = typeof matches.$inferSelect;
 type PlayRecord = typeof plays.$inferSelect;
+
+export const stateOf = (row: TournamentRow): TournamentState =>
+  row.deletedAt ? 'deleted' : row.archivedAt ? 'archived' : 'active';
+
+/** Whether there is a final ranking. */
+export const isFinished = (bundle: OrganizerBundle): boolean =>
+  finalRanking(
+    bracketOf(bundle),
+    tableOf(bundle),
+    bundle.setup.teams.map((team) => team.id),
+  ) !== null;
 
 function matchView(row: MatchRow, rows: PlayRecord[]): MatchView {
   return {
@@ -96,6 +109,7 @@ export async function loadBundles(db: Db, list: TournamentRow[]): Promise<Organi
     return {
       id: row.id,
       rev: row.rev,
+      state: stateOf(row),
       setup: {
         ...config,
         teams: (teamsOf.get(row.id) ?? []).map((team) => ({

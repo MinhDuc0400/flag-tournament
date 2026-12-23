@@ -57,7 +57,7 @@ describe('publicBundle', () => {
     expect(res.headers.get('set-cookie')).toBeNull();
     const shown = (await res.json()) as Bundle;
     expect(BundleSchema.parse(shown)).toEqual(shown);
-    const { viewSlug: _viewSlug, tokens: _tokens, held: _held, ...rest } = org;
+    const { viewSlug: _viewSlug, tokens: _tokens, held: _held, state: _state, ...rest } = org;
     expect(shown).toEqual({
       ...rest,
       setup: {

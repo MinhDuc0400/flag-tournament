@@ -71,7 +71,13 @@ describe('home', () => {
 
   it('links each tournament to where it is, and signs out', async () => {
     const api = new FakeOrganizer();
-    const item = { date: '2026-12-24', started: false, scheduled: false, finished: false };
+    const item = {
+      date: '2026-12-24',
+      started: false,
+      scheduled: false,
+      finished: false,
+      state: 'active' as const,
+    };
     api.items = [
       { ...item, id: 'a', name: 'Nháp' },
       { ...item, id: 'b', name: 'Có lịch', scheduled: true },

@@ -15,22 +15,23 @@ export type MatchRow = typeof matches.$inferSelect;
 const usable = (token: string): boolean => token.length > 0 && !token.includes('\u0000');
 
 /**
- * The match behind a link, with its tournament locked until the transaction ends. Organizer writes lock
- * the tournament first too, so the two cannot deadlock, and the row is read again under the lock because
- * the link may have been replaced meanwhile.
+ * The match behind a link, with its tournament locked until the transaction ends, or the response that
+ * refuses the link. Organizer writes lock the tournament first too, so the two cannot deadlock, and the row
+ * is read again under the lock because the link may have been replaced meanwhile.
  */
-export async function lockByToken(tx: Db, token: string): Promise<MatchRow | null> {
-  if (!usable(token)) return null;
+export async function lockByToken(tx: Db, token: string): Promise<MatchRow | Response> {
+  if (!usable(token)) return errorResponse('not-found');
   const byToken = eq(matches.scorerToken, token);
   const [found] = await tx.select({ tournamentId: matches.tournamentId }).from(matches).where(byToken);
-  if (!found) return null;
-  await tx
-    .select({ id: tournaments.id })
+  if (!found) return errorResponse('not-found');
+  const [tournament] = await tx
+    .select({ deletedAt: tournaments.deletedAt })
     .from(tournaments)
     .where(eq(tournaments.id, found.tournamentId))
     .for('update');
   const [match] = await tx.select().from(matches).where(byToken).for('update');
-  return match ?? null;
+  if (!match) return errorResponse('not-found');
+  return tournament?.deletedAt ? errorResponse('gone') : match;
 }
 
 export function viewOf(bundle: OrganizerBundle, matchId: ID): MatchView {
@@ -86,8 +87,14 @@ export function peek(db: Db, token: string, writerId: string | null): Promise<Re
   return db.transaction(
     async (tx) => {
       if (!usable(token)) return errorResponse('not-found');
-      const [row] = await tx.select().from(matches).where(eq(matches.scorerToken, token));
-      if (!row) return errorResponse('not-found');
+      const [found] = await tx
+        .select({ match: matches, deletedAt: tournaments.deletedAt })
+        .from(matches)
+        .innerJoin(tournaments, eq(matches.tournamentId, tournaments.id))
+        .where(eq(matches.scorerToken, token));
+      if (!found) return errorResponse('not-found');
+      if (found.deletedAt) return errorResponse('gone');
+      const row = found.match;
       const writer = row.writerId === null ? 'none' : row.writerId === writerId ? 'you' : 'other';
       const body: ScorePeek = { ...(await snapshotOf(tx, row)), writer };
       return json(body);
@@ -100,7 +107,7 @@ export function peek(db: Db, token: string, writerId: string | null): Promise<Re
 export function claim(db: Db, token: string, writerId: ID, force: boolean): Promise<Response> {
   return db.transaction(async (tx) => {
     const row = await lockByToken(tx, token);
-    if (!row) return errorResponse('not-found');
+    if (row instanceof Response) return row;
     if (row.status === 'final') return errorResponse('closed');
     if (row.writerId !== writerId) {
       if (row.writerId !== null && !force) return errorResponse('taken');

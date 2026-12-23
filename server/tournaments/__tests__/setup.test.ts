@@ -212,7 +212,7 @@ describe('listTournaments', () => {
 
   it('started khi có trận bắt đầu, finished khi mọi trận đã xong', async () => {
     const b = await scheduled(t);
-    const item = { id: b.id, name: b.setup.name, date: b.setup.date };
+    const item = { id: b.id, name: b.setup.name, date: b.setup.date, state: 'active' };
     expect(await list()).toEqual([{ ...item, started: false, scheduled: true, finished: false }]);
     await setStatus(t, b.matches[0]!.id, 'live');
     expect(await list()).toEqual([{ ...item, started: true, scheduled: true, finished: false }]);

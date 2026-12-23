@@ -26,6 +26,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   locked: 409,
   tie: 422,
   invalid: 422,
+  'read-only': 409,
 };
 
 export function errorResponse(code: ApiErrorCode, message?: string, details?: unknown): Response {

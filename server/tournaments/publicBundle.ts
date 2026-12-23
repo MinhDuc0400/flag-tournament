@@ -102,7 +102,8 @@ export function publicBundle(db: Db, slug: string, ifNoneMatch: string | null): 
     // Postgres rejects U+0000, and no slug contains it.
     if (!slug || slug.includes('\u0000')) return notFound();
     const [row] = await tx.select().from(tournaments).where(eq(tournaments.viewSlug, slug));
-    if (!row) return notFound();
+    // A deleted tournament looks like no tournament, whatever the caller has cached.
+    if (!row || row.deletedAt) return notFound();
     const etag = `"${row.rev}"`;
     const headers = { etag, 'cache-control': CACHE_CONTROL };
     if (alreadyHas(ifNoneMatch, etag)) return new Response(null, { status: 304, headers });

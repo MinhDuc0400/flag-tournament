@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { vi } from 'vitest';
 import { ApiError, NetworkError } from '@/api/client';
-import type { OrganizerBundle, PatchMatchBody } from '@/api/contract';
+import type { OrganizerBundle, PatchMatchBody, TournamentAction } from '@/api/contract';
 import { resolvePairings } from '@/domain/bracket';
 import { bracketOf, tableOf } from '@/domain/bundle';
 import type { PlayRow } from '@/domain/types';
@@ -24,6 +24,7 @@ export class FakeDay implements MatchDayApi {
   cleared: string[] = [];
   tokens = 0;
   picks: string[][] = [];
+  actions: TournamentAction[] = [];
 
   /** Replies to edits and patches wait for this. */
   private gate: Promise<void> | null = null;
@@ -79,6 +80,11 @@ export class FakeDay implements MatchDayApi {
     if (this.offline) throw new NetworkError();
     if (rev !== this.bundle.rev) throw new ApiError('stale', 409);
     return structuredClone(this.change(withMatch(this.bundle, id, { plays })));
+  };
+  setState = async (_id: string, action: TournamentAction) => {
+    this.actions.push(action);
+    const state = action === 'archive' ? 'archived' : action === 'delete' ? 'deleted' : 'active';
+    return this.change({ ...this.bundle, state });
   };
   setPicks = async (_id: string, order: string[]) => {
     this.picks.push(order);

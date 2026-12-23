@@ -93,6 +93,8 @@ function Scorer({ token, api }: { token: string; api: ScoreApi }) {
     <Shell>
       {result === 'offline-new' ? (
         <Message text={t.score.offlineNew} onRetry={retry} />
+      ) : result === 'gone' ? (
+        <Message text={t.score.goneNew} onRetry={retry} />
       ) : result === 'not-found' ? (
         <Message text={t.score.notFound} />
       ) : result === 'error' ? (

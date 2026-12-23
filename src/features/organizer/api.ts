@@ -7,6 +7,7 @@ import {
   type OrganizerBundle,
   type PatchMatchBody,
   type PeopleList,
+  type TournamentAction,
   type TournamentList,
 } from '@/api/contract';
 import type { Setup } from '@/domain/setup';
@@ -19,7 +20,13 @@ export interface OrganizerApi {
   save(id: string, rev: number, setup: Setup): Promise<OrganizerBundle>;
   makeSchedule(id: string, rev: number): Promise<OrganizerBundle>;
   people(): Promise<PeopleList>;
+  setState(id: ID, action: TournamentAction): Promise<OrganizerBundle>;
 }
+
+const bundleCall = (route: Parameters<typeof apiCall>[0], id: ID, body?: unknown) =>
+  apiCall<OrganizerBundle>(route, { params: { id }, body }, OrganizerBundleSchema);
+
+const setState = (id: ID, action: TournamentAction) => bundleCall('setTournamentState', id, { action });
 
 export const organizerApi: OrganizerApi = {
   list: () => apiCall('listTournaments', {}, TournamentListSchema),
@@ -30,6 +37,7 @@ export const organizerApi: OrganizerApi = {
   makeSchedule: (id, rev) =>
     apiCall('makeSchedule', { params: { id }, body: { rev } }, OrganizerBundleSchema),
   people: () => apiCall('listPeople', {}, PeopleListSchema),
+  setState,
 };
 
 /** What the screens of the day itself call. */
@@ -43,10 +51,8 @@ export interface MatchDayApi {
   clearManual(matchId: ID): Promise<OrganizerBundle>;
   editPlays(matchId: ID, rev: number, plays: PlayRow[]): Promise<OrganizerBundle>;
   setPicks(tournamentId: ID, order: ID[]): Promise<OrganizerBundle>;
+  setState(tournamentId: ID, action: TournamentAction): Promise<OrganizerBundle>;
 }
-
-const bundleCall = (route: Parameters<typeof apiCall>[0], id: ID, body?: unknown) =>
-  apiCall<OrganizerBundle>(route, { params: { id }, body }, OrganizerBundleSchema);
 
 export const matchDayApi: MatchDayApi = {
   get: (id) => bundleCall('getTournament', id),
@@ -57,4 +63,5 @@ export const matchDayApi: MatchDayApi = {
   clearManual: (id) => bundleCall('clearManual', id),
   editPlays: (id, rev, plays) => bundleCall('editPlays', id, { rev, plays }),
   setPicks: (id, order) => bundleCall('setPicks', id, { order }),
+  setState,
 };

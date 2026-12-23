@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/vi';
 import type { Play } from '@/domain/types';
 import { readMatch } from '@/score/matchStore';
-import { button, findButton, makeServer, renderScore, tap, useTapClock, emptyDb } from './helpers';
+import { button, emptyDb, findButton, makeServer, recorded, renderScore, tap, useTapClock } from './helpers';
 
 beforeEach(async () => {
   vi.restoreAllMocks();
@@ -57,6 +57,38 @@ describe('page states', () => {
     server.offline = true;
     renderScore(server);
     expect(await shows('#4 Huy pull flag')).toBeInTheDocument();
+  });
+});
+
+describe('a deleted tournament', () => {
+  it('tells a new device, and opens once restored', async () => {
+    const server = makeServer();
+    server.deleted = true;
+    renderScore(server);
+    expect(await shows(s.goneNew)).toBeInTheDocument();
+    server.deleted = false;
+    await tap(s.retry);
+    expect(await findButton(s.actions.pull)).toBeInTheDocument();
+  });
+
+  it('keeps a device that has the match recording, and says why nothing is sent', async () => {
+    const server = makeServer({ plays: [pull] });
+    const first = renderScore(server);
+    await findButton(s.actions.pull);
+    first.unmount();
+    server.deleted = true;
+    renderScore(server);
+    expect(await screen.findByRole('alert')).toHaveTextContent(s.gone);
+    await tap(s.actions.pull);
+    await tap('#4 Huy');
+    await recorded(2);
+    expect(screen.getByRole('alert')).toHaveTextContent(s.gone);
+    server.deleted = false;
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await waitFor(() => expect(server.plays.size).toBe(2));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(s.allSent));
   });
 });
 

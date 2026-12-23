@@ -34,7 +34,7 @@ function unknownStartQbs(stored: LiveState | null, next: LiveState | null, playe
 export function push(db: Db, token: string, input: unknown, now: Date): Promise<Response> {
   return db.transaction(async (tx) => {
     const row = await lockByToken(tx, token);
-    if (!row) return errorResponse('not-found');
+    if (row instanceof Response) return row;
 
     // Who may write comes before whether the content is acceptable.
     const envelope = PushEnvelopeSchema.safeParse(input);
