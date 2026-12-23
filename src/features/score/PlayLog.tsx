@@ -1,0 +1,167 @@
+/** Every play of a match, editable. Props only, so the organizer's screen can use it on its own list. */
+import { useState } from 'react';
+import { scoreOf } from '@/domain/play';
+import type { ID, Play, PlayRow, StatFlags } from '@/domain/types';
+import { t } from '@/i18n/vi';
+import { Button } from '@/ui/Button';
+import { playText, type Teams } from './labels';
+import { PlayEditor } from './PlayEditor';
+import { byOrdRows } from './rows';
+
+export interface PlayLogProps {
+  /** Rows of one match; deleted ones are left out. */
+  plays: PlayRow[];
+  flags: StatFlags;
+  teams: Teams;
+  /** Regular periods, to label overtime. */
+  periods?: number;
+  readOnly?: boolean;
+  onEdit?: (id: ID, play: Play) => void | Promise<void>;
+  onRemove?: (id: ID) => void | Promise<void>;
+  /** After the row `afterId`, or first when null. */
+  onInsert?: (afterId: ID | null, play: Play) => void | Promise<void>;
+}
+
+type Editing = { mode: 'edit'; id: ID } | { mode: 'insert'; afterId: ID | null };
+
+/** The period of a play made right after `row`: a half marker carries the period it ends. */
+const periodAfter = (row: PlayRow): number => row.data.period + (row.data.type === 'period' ? 1 : 0);
+
+export function PlayLog({
+  plays,
+  flags,
+  teams,
+  periods,
+  readOnly,
+  onEdit,
+  onRemove,
+  onInsert,
+}: PlayLogProps) {
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [failed, setFailed] = useState(false);
+  const rows = byOrdRows(plays);
+  const all = rows.map((r) => r.data);
+
+  const apply = async (run: () => void | Promise<void> | undefined) => {
+    try {
+      await run();
+      setFailed(false);
+      setEditing(null);
+    } catch (err) {
+      console.error('could not change the plays', err);
+      setFailed(true);
+    }
+  };
+  const error = failed && (
+    <p role="alert" className="mb-2 rounded-md bg-[#b22a12] px-2 py-1 text-sm font-semibold text-white">
+      {t.score.writeError}
+    </p>
+  );
+
+  if (editing) {
+    const at =
+      editing.mode === 'edit'
+        ? rows.findIndex((r) => r.id === editing.id)
+        : rows.findIndex((r) => r.id === editing.afterId);
+    const row = rows[at];
+    // The row may have been removed elsewhere while it was open.
+    const gone = !row && (editing.mode === 'edit' || editing.afterId !== null);
+    if (!gone) {
+      const isMarker = row?.data.type === 'period';
+      const inserting = editing.mode === 'insert' || isMarker;
+      // An insert point after a half marker is opened straight from the marker.
+      const insertAfter = (afterId: ID | null) => setEditing({ mode: 'insert', afterId });
+      const period = row
+        ? editing.mode === 'insert'
+          ? periodAfter(row)
+          : row.data.period
+        : (all[0]?.period ?? 1);
+      if (editing.mode === 'edit' && isMarker) {
+        return (
+          <div className="flex flex-col gap-2">
+            <p className="font-semibold">{playText(row.data, teams, periods)}</p>
+            <Button size="lg" onClick={() => insertAfter(row.id)}>
+              {t.score.insertAfter}
+            </Button>
+            <Button onClick={() => setEditing(null)}>{t.score.back}</Button>
+          </div>
+        );
+      }
+      return (
+        <>
+          {error}
+          <h3 className="mb-2 font-display text-xl font-bold">
+            {inserting ? t.score.insertTitle : t.score.editTitle}
+          </h3>
+          <PlayEditor
+            key={`${editing.mode}:${row?.id ?? ''}`}
+            play={editing.mode === 'edit' ? row!.data : null}
+            period={period}
+            before={all.slice(0, at + 1)}
+            after={all.slice(at + 1)}
+            flags={flags}
+            teams={teams}
+            onCancel={() => setEditing(null)}
+            onSave={(play) =>
+              void apply(() =>
+                editing.mode === 'edit' ? onEdit?.(editing.id, play) : onInsert?.(editing.afterId, play),
+              )
+            }
+            {...(editing.mode === 'edit' && {
+              onRemove: () => void apply(() => onRemove?.(editing.id)),
+              onInsertAfter: () => insertAfter(editing.id),
+            })}
+          />
+        </>
+      );
+    }
+  }
+
+  const line = (row: PlayRow, i: number) => {
+    const score = scoreOf(all.slice(0, i + 1));
+    const period =
+      periods !== undefined && row.data.period > periods
+        ? t.score.overtimeShort
+        : t.score.periodShort(row.data.period);
+    return (
+      <>
+        <span className="w-7 shrink-0 text-sm text-ink/70">{period}</span>
+        <span className="min-w-0 flex-1 text-left">{playText(row.data, teams, periods)}</span>
+        <span className="shrink-0 font-display text-lg font-bold">
+          {score.home}–{score.away}
+        </span>
+      </>
+    );
+  };
+
+  return (
+    <>
+      {error}
+      {!readOnly && (
+        <Button className="mb-1.5 w-full" onClick={() => setEditing({ mode: 'insert', afterId: null })}>
+          {t.score.insertFirst}
+        </Button>
+      )}
+      {rows.length === 0 && <p className="py-2 text-center">{t.score.noPlay}</p>}
+      <ol className="flex flex-col gap-1">
+        {rows.map((row, i) => (
+          <li key={row.id}>
+            {readOnly ? (
+              <div className="flex items-center gap-2 rounded-[10px] bg-soft px-2 py-1.5 text-sm font-semibold">
+                {line(row, i)}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setEditing({ mode: 'edit', id: row.id })}
+                className="flex min-h-[46px] w-full items-center gap-2 rounded-[10px] bg-soft px-2 py-1 text-sm font-semibold"
+              >
+                {line(row, i)}
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}

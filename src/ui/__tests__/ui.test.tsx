@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/vi';
 import { Button } from '../Button';
 import { Field } from '../Field';
+import { PlayerGrid } from '../PlayerGrid';
 import { Segmented } from '../Segmented';
 import { Sheet } from '../Sheet';
 
@@ -70,5 +71,36 @@ describe('Sheet', () => {
     fireEvent.mouseDown(screen.getByTestId('sheet-backdrop'));
     fireEvent.click(screen.getByRole('button', { name: t.common.close }));
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('PlayerGrid', () => {
+  const players = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `Tên ${i}`, jersey: String(n - i) }));
+  const grid = (n: number, onPick = vi.fn()) => (
+    <PlayerGrid players={players(n)} side="home" color="#000" question="q" onPick={onPick} />
+  );
+
+  it.each([
+    [8, 'grid-cols-2'],
+    [9, 'grid-cols-3'],
+    [15, 'grid-cols-3'],
+  ])('lays out %i players in %s, in jersey order', (n, columns) => {
+    render(grid(n));
+    expect(screen.getByTestId('players')).toHaveClass(columns);
+    expect(screen.getAllByRole('button')[0]).toHaveAccessibleName(`#1 Tên ${n - 1}`);
+  });
+
+  it('ignores a tap in the first 300 ms', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const onPick = vi.fn();
+    render(grid(5, onPick));
+    now.mockReturnValue(1299);
+    fireEvent.click(screen.getAllByRole('button')[0]!);
+    expect(onPick).not.toHaveBeenCalled();
+    now.mockReturnValue(1300);
+    fireEvent.click(screen.getAllByRole('button')[0]!);
+    expect(onPick).toHaveBeenCalledWith('p4');
+    now.mockRestore();
   });
 });

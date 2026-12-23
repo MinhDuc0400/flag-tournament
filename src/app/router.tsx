@@ -1,4 +1,5 @@
 import { createBrowserRouter, Link, type RouteObject } from 'react-router-dom';
+import { ScorePage } from '@/features/score/ScorePage';
 import { t } from '@/i18n/vi';
 
 function Home() {
@@ -23,6 +24,7 @@ function NotFound() {
 
 export const routes: RouteObject[] = [
   { path: '/', element: <Home /> },
+  { path: '/g/:token', element: <ScorePage /> },
   { path: '*', element: <NotFound /> },
 ];
 

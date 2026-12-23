@@ -14,7 +14,8 @@ export type { LocalMatch, LocalPlay } from './db';
 
 const WRITER_KEY = 'flagt.writer';
 
-function browserWriterId(): ID {
+/** The id this browser writes under; the server tells one device from another by it. */
+export function browserWriterId(): ID {
   const stored = localStorage.getItem(WRITER_KEY);
   if (stored) return stored;
   const id = nanoid();

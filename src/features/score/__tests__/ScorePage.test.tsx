@@ -1,0 +1,90 @@
+import { act, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '@/i18n/vi';
+import type { Play } from '@/domain/types';
+import { readMatch } from '@/score/matchStore';
+import { button, findButton, makeServer, renderScore, tap, useTapClock, emptyDb } from './helpers';
+
+beforeEach(async () => {
+  vi.restoreAllMocks();
+  useTapClock();
+  await emptyDb();
+});
+
+const s = t.score;
+const pull: Play = { type: 'pull', side: 'home', period: 1, d: 'a4' };
+const shows = (text: string | RegExp) => screen.findByText(text);
+
+describe('page states', () => {
+  it('needs the network the first time', async () => {
+    const server = makeServer();
+    server.offline = true;
+    renderScore(server);
+    expect(await shows(s.offlineNew)).toBeInTheDocument();
+    server.offline = false;
+    await tap(s.retry);
+    expect(await findButton(s.actions.pull)).toBeInTheDocument();
+  });
+
+  it('says when the link does not work', async () => {
+    const server = makeServer();
+    server.gone = true;
+    renderScore(server);
+    expect(await shows(s.notFound)).toBeInTheDocument();
+  });
+
+  it('shows a closed match without controls', async () => {
+    const server = makeServer({ status: 'final', plays: [pull] });
+    renderScore(server);
+    expect(await shows(s.summary)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: s.actions.pull })).toBeNull();
+    expect(screen.queryByRole('button', { name: s.resume })).toBeNull();
+  });
+
+  it('opens from the copy on the phone without a network', async () => {
+    const server = makeServer({ plays: [pull] });
+    const first = renderScore(server);
+    await findButton(s.actions.pull);
+    first.unmount();
+    server.offline = true;
+    renderScore(server);
+    expect(await shows('#4 Huy pull flag')).toBeInTheDocument();
+  });
+});
+
+describe('another device', () => {
+  it('shows the last play and takes over only after confirming', async () => {
+    const server = makeServer({ plays: [pull] });
+    server.writer = 'someone-else';
+    renderScore(server);
+    expect(await shows(s.taken)).toBeInTheDocument();
+    expect(await shows(/#4 Huy pull flag/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: s.actions.pull })).toBeNull();
+    await tap(s.takeOver);
+    expect(server.writer).toBe('someone-else');
+    await tap(s.confirm);
+    expect(await findButton(s.actions.pull)).toBeInTheDocument();
+    expect(server.writer).not.toBe('someone-else');
+  });
+
+  it('turns view only when taken over, listing what was not sent', async () => {
+    const server = makeServer();
+    renderScore(server);
+    await findButton(s.actions.pull);
+    server.offline = true;
+    await tap(s.actions.pull);
+    await tap('#4 Huy');
+    await shows(s.unsent(1));
+    server.writer = 'someone-else';
+    server.offline = false;
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(await shows(s.taken)).toBeInTheDocument();
+    expect(await shows(s.notSent)).toBeInTheDocument();
+    expect(await shows('#4 Huy pull flag')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: s.actions.pull })).toBeNull();
+    expect(button(s.takeOver)).toBeInTheDocument();
+    await waitFor(async () => expect((await readMatch('tok'))!.match.mode).toBe('taken'));
+  });
+});
