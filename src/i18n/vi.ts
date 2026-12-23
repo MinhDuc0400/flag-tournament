@@ -365,6 +365,7 @@ export const t = {
       startTime: 'Giờ bắt đầu',
       slotMin: 'Số phút cho mỗi lượt',
       hint: 'Giờ từng trận chỉ là dự kiến.',
+      remakeNote: 'Giờ trong lịch đã tạo chỉ đổi khi bạn tạo lại lịch.',
     },
     clock: {
       stopHint:
@@ -386,7 +387,6 @@ export const t = {
         pull: 'Flag pull',
         pbu: 'Phá bóng',
       },
-      weightRange: 'Nhập số từ -1000 đến 1000.',
     },
     refs: {
       perMatch: 'Số tài mỗi trận',
@@ -413,8 +413,9 @@ export const t = {
       remake: 'Tạo lại lịch',
       remakeAsk:
         'Tạo lại lịch thì mọi link và mã QR của các trận đổi hết, chỉnh sửa riêng từng trận (sân, giờ, trọng tài) sẽ mất. Tiếp tục?',
-      outdated: 'Lịch hiện tại đã cũ: đội hoặc thể thức đã đổi sau khi tạo lịch.',
+      outdated: 'Lịch hiện tại đã cũ: đội, thể thức hoặc số sân đã đổi sau khi tạo lịch.',
       started: 'Đã có trận bắt đầu nên không tạo lại lịch được.',
+      changed: 'Lịch vừa được tạo hoặc đổi trên máy khác. Chưa tạo lại, xem rồi bấm lại nếu vẫn muốn.',
       open: 'Mở giải',
       failed: 'Chưa tạo được lịch. Kiểm tra mạng rồi thử lại.',
       teams: (name: string, n: number) => `${name}: ${n} người`,

@@ -5,6 +5,7 @@ import { t } from '@/i18n/vi';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { Sheet } from '@/ui/Sheet';
+import { digits } from './inputs';
 
 type Person = PeopleList['items'][number];
 
@@ -59,7 +60,7 @@ export function PickPeople({
             inputMode="numeric"
             autoFocus
             value={jersey}
-            onChange={(e) => setJersey(e.target.value.replace(/\D/g, '').slice(0, 3))}
+            onChange={(e) => setJersey(digits(e.target.value))}
           />
           {repeated && (
             <p role="alert" className="text-sm font-semibold text-[#b22a12]">

@@ -9,6 +9,7 @@ import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import { teamLabel, type StepProps } from './types';
+import type { ScheduleRefusal } from './useSetup';
 
 export function StepReview({
   setup,
@@ -20,24 +21,32 @@ export function StepReview({
 }: StepProps & {
   /** The setup cannot be saved right now, so no schedule can be made from it. */
   blocked: boolean;
-  makeSchedule: () => Promise<'failed' | null>;
+  makeSchedule: (seen: string[]) => Promise<ScheduleRefusal | null>;
 }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const [refusal, setRefusal] = useState<ScheduleRefusal | null>(null);
+  /** The matches that were on screen when a remake was asked for. */
+  const [asking, setAsking] = useState<string[] | null>(null);
   const made = bundle.matches.length > 0;
   const outdated = scheduleOutdated(setup, bundle.matches);
 
-  const make = async () => {
-    setAsking(false);
+  const make = async (seen: string[]) => {
+    setAsking(null);
     setBusy(true);
-    setFailed(false);
-    if ((await makeSchedule()) === null) navigate(`/t/${bundle.id}`);
+    setRefusal(null);
+    const refused = await makeSchedule(seen);
+    if (refused === null) navigate(`/t/${bundle.id}`);
     else {
-      setFailed(true);
+      setRefusal(refused);
       setBusy(false);
     }
+  };
+
+  const press = () => {
+    const seen = bundle.matches.map((m) => m.id);
+    if (made) setAsking(seen);
+    else void make(seen);
   };
 
   const describe = (issue: SetupIssue): string => {
@@ -122,13 +131,9 @@ export function StepReview({
               {t.setup.review.outdated}
             </p>
           )}
-          {failed && <ErrorBanner>{t.setup.review.failed}</ErrorBanner>}
-          <Button
-            size="lg"
-            variant="primary"
-            disabled={issues.length > 0 || blocked || busy}
-            onClick={() => (made ? setAsking(true) : void make())}
-          >
+          {refusal === 'failed' && <ErrorBanner>{t.setup.review.failed}</ErrorBanner>}
+          {refusal === 'changed' && <ErrorBanner>{t.setup.review.changed}</ErrorBanner>}
+          <Button size="lg" variant="primary" disabled={issues.length > 0 || blocked || busy} onClick={press}>
             {made ? t.setup.review.remake : t.setup.review.make}
           </Button>
         </>
@@ -138,8 +143,8 @@ export function StepReview({
         <ConfirmSheet
           title={t.setup.review.remake}
           question={t.setup.review.remakeAsk}
-          onConfirm={() => void make()}
-          onClose={() => setAsking(false)}
+          onConfirm={() => void make(asking)}
+          onClose={() => setAsking(null)}
         />
       )}
     </>

@@ -2,19 +2,31 @@
  * The setup being edited: saved 600 ms after typing stops, one request at a time. What is typed here is never
  * replaced by a reply; a setup changed elsewhere is never written over.
  */
+import { nanoid } from 'nanoid';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ApiError, NetworkError } from '@/api/client';
 import type { OrganizerBundle } from '@/api/contract';
+import type { ID } from '@/domain/types';
 import { validateSetup, type LockedChange, type Setup, type SetupIssue } from '@/domain/setup';
 import { normalizeFlags } from '@/domain/statLevels';
 import { organizerApi, type OrganizerApi } from '@/features/organizer/api';
-import { isOurs, mergePersonIds, readDraft, revertLocked, writeDraft } from './draft';
+import {
+  digest,
+  draftKey,
+  isOurs,
+  mergePersonIds,
+  readDraft,
+  readDrafts,
+  revertLocked,
+  writeDraft,
+} from './draft';
 
 export const SAVE_DELAY_MS = 600;
 export const RETRY_MS = 5000;
 
 export type SaveState = 'saved' | 'saving' | 'offline' | 'stale' | 'rejected';
 export type Rejection = { kind: 'locked'; keys: LockedChange[] } | { kind: 'invalid' } | { kind: 'failed' };
+export type ScheduleRefusal = 'failed' | 'changed';
 export type LoadState = 'loading' | 'ready' | 'offline' | 'not-found' | 'signed-out';
 
 interface State {
@@ -32,16 +44,22 @@ const INITIAL: State = { load: 'loading', bundle: null, setup: null, saveState: 
 const isUnknown = (err: unknown): boolean =>
   err instanceof NetworkError || (err instanceof ApiError && (err.status >= 500 || err.code === 'unknown'));
 
-/** The session allowed to write a tournament's draft: one left behind may still be finishing a save. */
-const latest = new Map<string, SetupSession>();
-
 class SetupSession {
   private state = INITIAL;
   private listeners = new Set<() => void>();
   /** Goes up on every edit; `saved` is the last one the server has. */
   private version = 0;
   private saved = 0;
-  private sent: Setup[] = [];
+  private sent: string[] = [];
+  private editedAt = 0;
+  /** Someone is waiting: do not sit out the quiet period. */
+  private urgent = false;
+  /** Saves wait for a schedule being made, whose reply would otherwise put an older revision back. */
+  private making: Promise<void> | null = null;
+  private readonly key: string;
+  /** The draft of an earlier page that was taken over, removed once saved unless it has changed since. */
+  private adopted: { key: string; mark: string } | null = null;
+  private staleKeys: string[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running: Promise<boolean> | null = null;
   private closed = false;
@@ -49,7 +67,9 @@ class SetupSession {
   constructor(
     private readonly id: string,
     private readonly api: OrganizerApi,
-  ) {}
+  ) {
+    this.key = draftKey(id, nanoid());
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -64,7 +84,6 @@ class SetupSession {
 
   start(): void {
     this.closed = false;
-    latest.set(this.id, this);
     window.addEventListener('online', this.retry);
     document.addEventListener('visibilitychange', this.onHidden);
     if (this.state.bundle) void this.flush();
@@ -98,22 +117,31 @@ class SetupSession {
       this.set({ load: this.loadFailure(err) });
       return;
     }
-    const draft = readDraft(this.id);
     let setup = bundle.setup;
     let saveState: SaveState = 'saved';
     this.version = this.saved = 0;
     this.sent = [];
-    if (draft) {
-      if (draft.rev === bundle.rev || isOurs(bundle.setup, draft.base, draft.sent)) {
-        setup = mergePersonIds(draft.setup, bundle.setup);
-        this.sent = draft.sent;
-        this.version = 1;
-        saveState = 'saving';
-      } else if (isOurs(bundle.setup, draft.setup, [draft.setup])) {
-        writeDraft(this.id, null);
-      } else {
-        saveState = 'stale';
-      }
+    this.adopted = null;
+    this.staleKeys = [];
+    const held = digest(bundle.setup);
+    const drafts = readDrafts(this.id).filter(({ key, draft }) => {
+      // Nothing in it that the server does not have.
+      if (digest(draft.setup) !== held) return true;
+      writeDraft(key, null);
+      return false;
+    });
+    const mine = drafts.find(
+      ({ draft }) => draft.rev === bundle.rev || isOurs(bundle.setup, draft.base, draft.sent),
+    );
+    if (mine) {
+      setup = mergePersonIds(mine.draft.setup, bundle.setup);
+      this.sent = mine.draft.sent;
+      if (mine.key !== this.key) this.adopted = { key: mine.key, mark: digest(mine.draft.setup) };
+      this.version = 1;
+      saveState = 'saving';
+    } else if (drafts.length > 0) {
+      this.staleKeys = drafts.map(({ key }) => key);
+      saveState = 'stale';
     }
     this.set({ load: 'ready', bundle, setup, saveState, rejected: null });
     if (saveState === 'saving') this.schedule(SAVE_DELAY_MS);
@@ -129,7 +157,9 @@ class SetupSession {
   /** Drops what this device has not saved and takes the server's setup. */
   reload = (): void => {
     clearTimeout(this.timer);
-    writeDraft(this.id, null);
+    for (const key of [this.key, this.adopted?.key, ...this.staleKeys]) {
+      if (key) writeDraft(key, null);
+    }
     void this.load();
   };
 
@@ -138,6 +168,7 @@ class SetupSession {
     if (!setup || !bundle || saveState === 'stale') return;
     const next = change(setup);
     this.version++;
+    this.editedAt = Date.now();
     this.set({
       setup: { ...next, stats: normalizeFlags(next.stats) },
       saveState: saveState === 'offline' ? 'offline' : 'saving',
@@ -149,30 +180,52 @@ class SetupSession {
 
   private keep(): void {
     const { bundle, setup } = this.state;
-    if (!bundle || !setup || latest.get(this.id) !== this) return;
-    const unsaved = this.version !== this.saved;
-    writeDraft(this.id, unsaved ? { rev: bundle.rev, base: bundle.setup, setup, sent: this.sent } : null);
+    if (!bundle || !setup) return;
+    if (this.version !== this.saved) {
+      const draft = { rev: bundle.rev, base: bundle.setup, setup, sent: this.sent, at: Date.now() };
+      writeDraft(this.key, draft);
+      return;
+    }
+    writeDraft(this.key, null);
+    if (!this.adopted) return;
+    const other = readDraft(this.adopted.key);
+    if (other && digest(other.setup) === this.adopted.mark) writeDraft(this.adopted.key, null);
+    this.adopted = null;
   }
 
   private schedule(delay: number): void {
     clearTimeout(this.timer);
     if (this.closed) return;
-    this.timer = setTimeout(() => void this.flush(), delay);
+    this.timer = setTimeout(() => void this.run(), delay);
   }
 
   /** Saves until nothing is left or something stops it. True when the server has everything. */
   flush = (): Promise<boolean> => {
+    this.urgent = true;
+    return this.run();
+  };
+
+  private run(): Promise<boolean> {
     clearTimeout(this.timer);
     this.running ??= this.drain().finally(() => {
       this.running = null;
+      this.urgent = false;
     });
     return this.running;
-  };
+  }
 
   private async drain(): Promise<boolean> {
     if (this.state.load !== 'ready') return false;
     while (this.version !== this.saved) {
+      if (this.making) await this.making;
+      const sending = this.version;
       if (this.state.saveState === 'stale' || !(await this.send())) return false;
+      // Edited while that was on its way: let the typing stop first, unless someone is waiting.
+      const quiet = SAVE_DELAY_MS - (Date.now() - this.editedAt);
+      if (!this.urgent && this.version !== sending && quiet > 0) {
+        this.schedule(quiet);
+        return false;
+      }
     }
     // A refused change stays on the screen, unsaved, until something else is edited.
     return this.state.saveState === 'saved';
@@ -183,14 +236,20 @@ class SetupSession {
     const { bundle, setup } = this.state;
     if (!bundle || !setup) return false;
     const version = this.version;
-    this.sent = [...this.sent.slice(-4), setup];
+    // Kept until answered: any one of these may be what the server holds, however long ago it was sent.
+    const mark = digest(setup);
+    const added = !this.sent.includes(mark);
+    if (added) this.sent = [...this.sent, mark];
+    const forget = () => {
+      if (added) this.sent = this.sent.filter((other) => other !== mark);
+    };
     this.keep();
     if (this.state.saveState !== 'offline') this.set({ saveState: 'saving' });
     let reply: OrganizerBundle;
     try {
       reply = await this.api.save(this.id, bundle.rev, setup);
     } catch (err) {
-      return this.refused(err, version);
+      return this.refused(err, version, forget);
     }
     this.saved = version;
     this.sent = [];
@@ -204,14 +263,15 @@ class SetupSession {
     return true;
   }
 
-  private async refused(err: unknown, version: number): Promise<boolean> {
+  private async refused(err: unknown, version: number, forget: () => void): Promise<boolean> {
     if (err instanceof ApiError && err.code === 'stale') return this.rebase();
     if (err instanceof ApiError && err.code === 'locked') {
+      forget();
       return this.revert((err.details ?? []) as LockedChange[], version);
     }
     if (isUnknown(err)) return this.wentOffline();
     // The server answered and did not take it, so it cannot be holding this one.
-    this.sent = this.sent.slice(0, -1);
+    forget();
     if (err instanceof ApiError && err.status === 401) {
       this.set({ load: 'signed-out' });
       return false;
@@ -265,7 +325,6 @@ class SetupSession {
 
   /** A match has started: put back the locked parts and go on saving the rest. */
   private async revert(keys: LockedChange[], version: number): Promise<boolean> {
-    this.sent = this.sent.slice(0, -1);
     const fresh = await this.fetch();
     const { bundle, setup } = this.state;
     if (!fresh || !bundle || !setup) return false;
@@ -286,13 +345,23 @@ class SetupSession {
     return true;
   }
 
-  /** Null on success, otherwise why not. */
-  makeSchedule = async (): Promise<'failed' | null> => {
+  /**
+   * Makes the schedule, replacing only the matches named in `seen` (those on screen when it was asked for).
+   * `changed`: there are others by now, nothing was done. Null on success.
+   */
+  makeSchedule = async (seen: ID[]): Promise<ScheduleRefusal | null> => {
+    const expected = [...seen].sort().join();
     for (let attempt = 0; attempt < 2; attempt++) {
       if (!(await this.flush()) || !this.state.bundle) return 'failed';
+      const { rev, matches } = this.state.bundle;
+      const found = matches.map((m) => m.id);
+      if (found.sort().join() !== expected) return 'changed';
+      let release = () => {};
+      this.making = new Promise((resolve) => {
+        release = resolve;
+      });
       try {
-        const reply = await this.api.makeSchedule(this.id, this.state.bundle.rev);
-        this.set({ bundle: reply });
+        this.set({ bundle: await this.api.makeSchedule(this.id, rev) });
         return null;
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) this.set({ load: 'signed-out' });
@@ -303,6 +372,9 @@ class SetupSession {
           if (fresh) this.set({ bundle: fresh });
         } else console.error('could not make the schedule', err);
         return 'failed';
+      } finally {
+        this.making = null;
+        release();
       }
     }
     return 'failed';
@@ -320,7 +392,7 @@ export interface UseSetup {
   flush: () => Promise<boolean>;
   retry: () => void;
   reload: () => void;
-  makeSchedule: () => Promise<'failed' | null>;
+  makeSchedule: (seen: ID[]) => Promise<ScheduleRefusal | null>;
 }
 
 /** One tournament; remount (key by id) to change it. */

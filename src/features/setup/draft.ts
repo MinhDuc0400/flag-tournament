@@ -11,36 +11,59 @@ export interface Draft {
   /** The server's setup at that revision. */
   base: Setup;
   setup: Setup;
-  /** Sent but never answered: the server may hold any of these. */
-  sent: Setup[];
+  /** Digests of what was sent but never answered: the server may hold any of them. */
+  sent: string[];
+  /** When it was written, to take the newest. */
+  at: number;
 }
 
 const DraftSchema: z.ZodType<Draft> = z.object({
   rev: z.number(),
   base: SetupSchema,
   setup: SetupSchema,
-  sent: z.array(SetupSchema),
+  sent: z.array(z.string()),
+  at: z.number(),
 });
 
-const key = (id: string) => `flagt.draft.${id}`;
+/** Each open page keeps its own draft, so that one tab never writes over another's. */
+const prefix = (id: string) => `flagt.draft.${id}.`;
+export const draftKey = (id: string, owner: string): string => prefix(id) + owner;
 
-export function readDraft(id: string): Draft | null {
+export function readDraft(key: string): Draft | null {
   try {
-    const text = localStorage.getItem(key(id));
+    const text = localStorage.getItem(key);
     if (text === null) return null;
     const draft = DraftSchema.safeParse(JSON.parse(text));
     return draft.success ? draft.data : null;
   } catch (err) {
-    console.warn('could not read the saved draft', err);
+    console.warn('could not read a saved draft', err);
     return null;
   }
 }
 
-/** Storage can be full or blocked; editing goes on, only the closed-tab safety net is lost. */
-export function writeDraft(id: string, draft: Draft | null): void {
+/** Every page's draft of this tournament, newest first. */
+export function readDrafts(id: string): { key: string; draft: Draft }[] {
+  let keys: string[];
   try {
-    if (draft) localStorage.setItem(key(id), JSON.stringify(draft));
-    else localStorage.removeItem(key(id));
+    keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '');
+  } catch (err) {
+    console.warn('could not list the saved drafts', err);
+    return [];
+  }
+  return keys
+    .filter((key) => key.startsWith(prefix(id)))
+    .flatMap((key) => {
+      const draft = readDraft(key);
+      return draft ? [{ key, draft }] : [];
+    })
+    .sort((a, b) => b.draft.at - a.draft.at);
+}
+
+/** Storage can be full or blocked; editing goes on, only the closed-tab safety net is lost. */
+export function writeDraft(key: string, draft: Draft | null): void {
+  try {
+    if (draft) localStorage.setItem(key, JSON.stringify(draft));
+    else localStorage.removeItem(key);
   } catch (err) {
     console.warn('could not keep the draft on this device', err);
   }
@@ -63,12 +86,38 @@ const comparable = (s: Setup) => ({
   teams: s.teams.map((team) => ({ ...team, players: team.players.map((p) => ({ ...p, personId: null })) })),
 });
 
+const sorted = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(sorted);
+  if (typeof value !== 'object' || value === null) return value;
+  const object = value as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.keys(object)
+      .sort()
+      .map((k) => [k, sorted(object[k])]),
+  );
+};
+
+/** A short fingerprint (cyrb53) of a setup as the server would store it. */
+export function digest(setup: Setup): string {
+  const text = JSON.stringify(sorted(comparable(setup)));
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
 /**
  * Whether `server` holds nothing but what this device knew or sent, so saving over it loses nothing. The
  * revision also moves when a match is scored, which leaves the setup as it was.
  */
-export function isOurs(server: Setup, base: Setup, sent: Setup[]): boolean {
-  return equal(server, base) || sent.some((s) => equal(comparable(server), comparable(s)));
+export function isOurs(server: Setup, base: Setup, sent: string[]): boolean {
+  return equal(server, base) || sent.includes(digest(server));
 }
 
 /** Takes the person ids the server assigned, and nothing else. */

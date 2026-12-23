@@ -4,7 +4,7 @@ import { NumberField } from '@/ui/NumberField';
 import { Segmented } from '@/ui/Segmented';
 import type { StepProps } from './types';
 
-export function StepSchedule({ setup, update, started }: StepProps) {
+export function StepSchedule({ setup, bundle, update, started }: StepProps) {
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -33,6 +33,9 @@ export function StepSchedule({ setup, update, started }: StepProps) {
         onChange={(slotMin) => update((s) => ({ ...s, slotMin }))}
       />
       <p className="text-sm">{t.setup.schedule.hint}</p>
+      {bundle.matches.length > 0 && !started && (
+        <p className="rounded-[10px] bg-pick p-3 text-sm font-semibold">{t.setup.schedule.remakeNote}</p>
+      )}
     </>
   );
 }

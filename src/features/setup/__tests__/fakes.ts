@@ -61,15 +61,26 @@ export class FakeOrganizer implements OrganizerApi {
     return release;
   }
 
+  private scheduleGate: Promise<void> | null = null;
+
+  /** Holds the reply of `makeSchedule` until the returned function is called. */
+  holdSchedule(): () => void {
+    let release = () => {};
+    this.scheduleGate = new Promise((resolve) => {
+      release = resolve;
+    });
+    return release;
+  }
+
   /** Someone else changes the setup. */
   edit(change: (s: Setup) => Setup): void {
     this.bundle = { ...this.bundle, rev: this.bundle.rev + 1, setup: change(this.bundle.setup) };
   }
 
-  schedule(status: MatchStatus = 'scheduled', plays: Play[] = []): void {
+  schedule(status: MatchStatus = 'scheduled', plays: Play[] = [], prefix = 'm'): void {
     const matches = buildSchedule(this.bundle.setup).map((seed, i) => ({
       ...seed,
-      id: `m${i}`,
+      id: `${prefix}${i}`,
       homeId: null,
       awayId: null,
       refMainId: null,
@@ -129,7 +140,9 @@ export class FakeOrganizer implements OrganizerApi {
     this.scheduled.push(rev);
     this.bundle = { ...this.bundle, rev: rev + 1 };
     this.schedule();
-    return this.copy();
+    const reply = this.copy();
+    await this.scheduleGate;
+    return reply;
   }
 
   async list() {

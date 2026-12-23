@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Setup } from '@/domain/setup';
-import { useSetup } from '../useSetup';
+import { RETRY_MS, useSetup } from '../useSetup';
 import { FakeOrganizer, fullSetup, player } from './fakes';
 
 beforeEach(() => {
@@ -191,5 +191,108 @@ describe('useSetup', () => {
     await wait(600);
     expect(state().load).toBe('signed-out');
     expect(localStorage.length).toBe(1);
+  });
+
+  it('is not stale after a lost reply and a long time offline', async () => {
+    const api = new FakeOrganizer();
+    const { type, state } = await open(api);
+    api.dropReply = true;
+    await type(named('Đã tới máy chủ'));
+    await wait(600);
+    api.offline = true;
+    for (let i = 0; i < 8; i++) {
+      await type(named(`Sửa ${i}`));
+      await wait(RETRY_MS);
+    }
+    await wait(10 * RETRY_MS);
+    api.offline = false;
+    await wait(RETRY_MS);
+    expect(state().saveState).toBe('saved');
+    expect(api.bundle.setup.name).toBe('Sửa 7');
+  });
+
+  it('waits for quiet again after a save, unless flushing', async () => {
+    const api = new FakeOrganizer();
+    const { type, state } = await open(api);
+    let release = api.hold();
+    await type(named('A'));
+    await wait(600);
+    await type(named('AB'));
+    await act(async () => release());
+    await wait(500);
+    expect(api.saves).toHaveLength(1);
+    await wait(100);
+    expect(api.saves).toHaveLength(2);
+
+    release = api.hold();
+    await type(named('C'));
+    await wait(600);
+    await type(named('CD'));
+    act(() => void state().flush());
+    await act(async () => release());
+    await wait();
+    expect(api.saves.map((s) => s.setup.name)).toEqual(['A', 'AB', 'C', 'CD']);
+  });
+
+  it('does not turn stale when an autosave is due while the schedule is being made', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    const { type, state } = await open(api);
+    const release = api.holdSchedule();
+    let result: Promise<unknown> = Promise.resolve();
+    act(() => {
+      result = state().makeSchedule([]);
+    });
+    await wait();
+    await type(named('Trong lúc tạo'));
+    await wait(600);
+    await act(async () => release());
+    await wait(600);
+    expect(await result).toBeNull();
+    await type(named('Sau đó'));
+    await wait(600);
+    expect(state().saveState).toBe('saved');
+    expect(api.bundle.setup.name).toBe('Sau đó');
+  });
+
+  it('does not remake a schedule the organizer has not seen', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    const { type, state } = await open(api);
+    api.schedule();
+    api.edit((s) => s);
+    const make = async () => {
+      let result: unknown;
+      await act(async () => {
+        result = await state().makeSchedule([]);
+      });
+      return result;
+    };
+    expect(await make()).toBe('changed');
+    expect(state().bundle?.matches).toHaveLength(7);
+    // The same when the newer schedule arrives with the save made just before.
+    api.schedule('scheduled', [], 'x');
+    api.edit((s) => s);
+    await type(named('Đổi'));
+    let result: unknown;
+    await act(async () => {
+      result = await state().makeSchedule(state().bundle!.matches.map((m) => m.id));
+    });
+    expect(result).toBe('changed');
+    expect(api.scheduled).toEqual([]);
+  });
+
+  it('leaves the unsaved draft of another tab alone', async () => {
+    const api = new FakeOrganizer();
+    const other = await open(api);
+    const mine = await open(api);
+    api.offline = true;
+    await other.type(named('Tab kia'));
+    await wait(600);
+    api.offline = false;
+    await mine.type(named('Tab này'));
+    await wait(600);
+    expect(api.bundle.setup.name).toBe('Tab này');
+    const drafts = Object.keys(localStorage).map((key) => localStorage.getItem(key));
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toContain('Tab kia');
   });
 });

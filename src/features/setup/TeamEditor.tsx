@@ -1,5 +1,4 @@
 /** One team: name, colour, players and the main quarterback. */
-import { nanoid } from 'nanoid';
 import { useState, type FormEvent } from 'react';
 import type { PeopleList } from '@/api/contract';
 import { usedPlayers } from '@/domain/bundle';
@@ -8,6 +7,7 @@ import { t } from '@/i18n/vi';
 import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { Field } from '@/ui/Field';
+import { digits, inputClass, newId } from './inputs';
 import { PasteRoster } from './PasteRoster';
 import { PickPeople } from './PickPeople';
 import { teamLabel, type StepProps } from './types';
@@ -16,12 +16,6 @@ export type PeopleSource = () => Promise<PeopleList>;
 
 /** The most players a team can be saved with. */
 const STORED_MAX = 30;
-
-export const newId = (): string => nanoid();
-export const digits = (text: string): string => text.replace(/\D/g, '').slice(0, 3);
-
-const inputClass =
-  'min-h-[46px] min-w-0 rounded-[10px] border border-ink/30 bg-white px-2 text-base aria-[invalid]:border-2 aria-[invalid]:border-[#b22a12]';
 
 export function TeamEditor({
   team,

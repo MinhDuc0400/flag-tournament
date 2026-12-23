@@ -145,6 +145,34 @@ describe('setup steps', () => {
     await waitFor(() => expect(api.scheduled).toEqual([1]));
   });
 
+  it('asks again when the schedule turns out to be newer than the one on screen', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    show(api, '/t/t1/setup/review');
+    await screen.findByRole('button', { name: s.review.make });
+    api.schedule();
+    api.edit((x) => x);
+    await click(s.review.make);
+    expect(await screen.findByText(s.review.changed)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: s.review.remake })).toBeEnabled();
+    expect(api.scheduled).toEqual([]);
+  });
+
+  it('notes on the schedule step that existing match times do not move', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    const first = show(api, '/t/t1/setup/schedule');
+    await screen.findByLabelText(s.schedule.slotMin);
+    expect(screen.queryByText(s.schedule.remakeNote)).toBeNull();
+    first.unmount();
+    api.schedule();
+    const second = show(api, '/t/t1/setup/schedule');
+    expect(await screen.findByText(s.schedule.remakeNote)).toBeInTheDocument();
+    second.unmount();
+    api.schedule('live');
+    show(api, '/t/t1/setup/schedule');
+    await screen.findByLabelText(s.schedule.slotMin);
+    expect(screen.queryByText(s.schedule.remakeNote)).toBeNull();
+  });
+
   it('locks what cannot change once a match has started', async () => {
     const api = new FakeOrganizer(fullSetup());
     const used = api.bundle.setup.teams[0]!.players[0]!;

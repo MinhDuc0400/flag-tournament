@@ -146,7 +146,13 @@ describe('vòng gửi', () => {
 
     expect(stored()).toEqual([null]);
     expect(server.live!.startQb).toEqual({ home: 'h1', away: null });
-    expect(JSON.stringify(server.writes[0])).not.toContain('h2');
+    // Field by field: a random id in the body may well contain "h2".
+    const sent = server.writes[0]!;
+    const named = [
+      ...Object.values(sent.live?.startQb ?? {}),
+      ...sent.plays.flatMap((row) => Object.values(row.data)),
+    ];
+    expect(named).not.toContain('h2');
     expect(server.pushes[1]!.pushId).not.toBe(server.pushes[0]!.pushId);
     expect((await state()).plays).toHaveLength(2);
   });

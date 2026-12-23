@@ -136,6 +136,15 @@ describe('scheduleOutdated', () => {
     expect(scheduleOutdated({ ...s, teams: [...s.teams].reverse() }, buildSchedule(s))).toBe(true);
   });
 
+  it.each<[1 | 2, 1 | 2]>([
+    [2, 1],
+    [1, 2],
+  ])('is true for a schedule made for %i fields once the setup says %i', (was, now) => {
+    const s = { ...setup(), thirdPlace: true };
+    expect(scheduleOutdated({ ...s, fields: now }, buildSchedule({ ...s, fields: was }))).toBe(true);
+    expect(scheduleOutdated({ ...s, fields: was }, buildSchedule({ ...s, fields: was }))).toBe(false);
+  });
+
   it('is false when there is no schedule', () => {
     expect(scheduleOutdated(setup(), [])).toBe(false);
   });

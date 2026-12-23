@@ -5,13 +5,11 @@ import type { StatKind, StatLevel } from '@/domain/types';
 import { t } from '@/i18n/vi';
 import { Button } from '@/ui/Button';
 import { Segmented } from '@/ui/Segmented';
-import { newId } from './TeamEditor';
+import { inputClass, newId } from './inputs';
 import type { StepProps } from './types';
 
 const MAX_REFEREES = 50;
 const KINDS: StatKind[] = ['pull', 'int', 'sack', 'offense', 'pbu'];
-
-const inputClass = 'min-h-[46px] min-w-0 rounded-[10px] border border-ink/30 bg-white px-2 text-base';
 
 export function StepRefs({ setup, update }: StepProps) {
   const [name, setName] = useState('');
