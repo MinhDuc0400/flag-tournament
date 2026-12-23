@@ -1,5 +1,5 @@
 /** Form for one play: an existing one, or a missed one to insert. */
-import { useState, type FormEvent, type SelectHTMLAttributes } from 'react';
+import { useEffect, useState, type FormEvent, type SelectHTMLAttributes } from 'react';
 import { pendingXp } from '@/domain/play';
 import type { LiveState, Play, StatFlags } from '@/domain/types';
 import { t } from '@/i18n/vi';
@@ -37,6 +37,8 @@ export interface PlayEditorProps {
   onCancel: () => void;
   onRemove?: () => void;
   onInsertAfter?: () => void;
+  /** Told whether the form holds something entered and not yet saved. */
+  onDirty?: (dirty: boolean) => void;
 }
 
 function Select({ label, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
@@ -55,11 +57,18 @@ function Select({ label, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { 
 export function PlayEditor(props: PlayEditorProps) {
   const { play, period, before, after, flags, teams, live, onSave, onCancel, onRemove, onInsertAfter } =
     props;
+  const { onDirty } = props;
   // The plays before the one being edited, not counting it.
   const prior = play ? before.slice(0, -1) : before;
   const qb = (side: 'home' | 'away') => guessQb(before, after, teams, side, live?.startQb[side] ?? null);
   const [draft, setDraft] = useState<Draft>(() => draftOf(play, before, flags, qb, live?.first ?? null));
   const [removing, setRemoving] = useState(false);
+  const [initial] = useState(() => JSON.stringify(draft));
+  const dirty = JSON.stringify(draft) !== initial;
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
   const result = playOf(draft, period);
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
 

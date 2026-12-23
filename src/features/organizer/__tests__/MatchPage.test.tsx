@@ -12,6 +12,9 @@ beforeEach(() => {
   useTapClock();
 });
 
+/** Someone else's change arriving with a read. */
+const poll = () => act(async () => void window.dispatchEvent(new Event('online')));
+
 const change = async (label: string, value: string) => {
   const input = await screen.findByLabelText(label);
   await act(async () => {
@@ -78,6 +81,80 @@ describe('match settings', () => {
     show(new FakeDay(withMatch(makeBundle(), 'rr1', { status: 'live', live })), '/m/rr1');
     expect(await screen.findByText(`${t.score.level}: ${t.score.levels.basic}`)).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: t.score.level })).toBeNull();
+  });
+});
+
+describe('settings during a save', () => {
+  it('keeps what was edited while the save was on its way', async () => {
+    const api = new FakeDay(makeBundle());
+    show(api, '/m/rr1');
+    await change(t.info.startTime, '09:30');
+    const release = api.hold();
+    await tap(t.info.save);
+    await change(t.info.startTime, '09:45');
+    await change(t.info.refMain, 'ref2');
+    await release();
+    expect(screen.getByLabelText(t.info.startTime)).toHaveValue('09:45');
+    expect(screen.getByLabelText(t.info.refMain)).toHaveValue('ref2');
+    await tap(t.info.save);
+    expect(api.patches[1]).toEqual({ startTime: '09:45', refMainId: 'ref2' });
+  });
+});
+
+const scoring = () => withMatch(makeBundle(), 'rr1', { status: 'live', live, plays: rows(td) });
+const home = () => screen.getByLabelText(t.manual.of('Cá Mập'));
+
+describe('typed result while the score moves', () => {
+  const scoreAgain = async (api: FakeDay, over = {}) => {
+    api.change(withMatch(api.bundle, 'rr1', { plays: rows(td, td), ...over }));
+    await poll();
+  };
+
+  it('follows the score until a field is edited', async () => {
+    const api = new FakeDay(scoring());
+    show(api, '/m/rr1');
+    await screen.findByLabelText(t.manual.of('Cá Mập'));
+    expect(home()).toHaveValue('6');
+    await scoreAgain(api);
+    expect(home()).toHaveValue('12');
+    await change(t.manual.of('Sao Đỏ'), '3');
+    api.change(withMatch(api.bundle, 'rr1', { plays: rows(td, td, td) }));
+    await poll();
+    expect(home()).toHaveValue('12');
+  });
+
+  it('counts typing the number already there as an edit', async () => {
+    const api = new FakeDay(scoring());
+    show(api, '/m/rr1');
+    await change(t.manual.of('Cá Mập'), '');
+    await change(t.manual.of('Cá Mập'), '6');
+    await scoreAgain(api);
+    expect(home()).toHaveValue('6');
+  });
+
+  it('shows old and new numbers before typing over a match confirmed meanwhile', async () => {
+    const api = new FakeDay(scoring());
+    show(api, '/m/rr1');
+    await change(t.manual.of('Cá Mập'), '20');
+    await scoreAgain(api, { status: 'final' });
+    await tap(t.manual.save);
+    expect(screen.getByRole('dialog')).toHaveTextContent(t.manual.numbers('12–0', '20–0'));
+    expect(api.manuals).toEqual([]);
+    await tap(t.score.confirm);
+    expect(api.manuals).toEqual([{ home: 20, away: 0 }]);
+  });
+
+  it.each([
+    ['is final', 'final' as const],
+    ['has a score that moved', 'scheduled' as const],
+  ])('asks when the match %s', async (_, status) => {
+    const api = new FakeDay(withMatch(makeBundle(), 'rr1', { status, plays: rows(td) }));
+    show(api, '/m/rr1');
+    await change(t.manual.of('Cá Mập'), '20');
+    if (status === 'scheduled') await scoreAgain(api);
+    await tap(t.manual.save);
+    expect(screen.getByRole('dialog')).toHaveTextContent(t.manual.saveAsk);
+    expect(api.manuals).toEqual([]);
   });
 });
 
@@ -212,6 +289,86 @@ describe('editing a finished match', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(t.edit.offline);
     expect(warn).toHaveBeenCalled();
     expect(screen.getByText(t.edit.draftScore(6, 0))).toBeInTheDocument();
+  });
+
+  it('locks the list and Cancel while saving', async () => {
+    const api = new FakeDay(final());
+    show(api, '/m/rr1');
+    await removeXp();
+    const release = api.hold();
+    await save();
+    expect(screen.queryByRole('button', { name: t.score.insertFirst })).toBeNull();
+    expect(screen.queryByRole('button', { name: /pull flag|TD:/ })).toBeNull();
+    expect(screen.getByRole('button', { name: t.edit.cancel })).toBeDisabled();
+    await release();
+    expect(scoreText()).toBe('6–0');
+  });
+
+  it('does not promise to discard during a save, and stops retrying once left', async () => {
+    const api = new FakeDay(final());
+    const router = show(api, '/m/rr1');
+    await removeXp();
+    const release = api.hold();
+    await save();
+    await act(async () => {
+      await router.navigate('/t/x');
+    });
+    const sheet = screen.getByRole('dialog');
+    expect(sheet).toHaveTextContent(t.edit.leaveSaving);
+    expect(sheet).not.toHaveTextContent(t.edit.leaveAsk);
+    await tap(t.score.confirm);
+    expect(router.state.location.pathname).toBe('/t/x');
+    api.change(withMatch(api.bundle, 'rr2', { status: 'live' }));
+    await release();
+    expect(api.edits).toHaveLength(1);
+  });
+
+  it('does not blame the network when the tournament keeps moving', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = new FakeDay(final());
+    show(api, '/m/rr1');
+    await removeXp();
+    api.editErrors = Array.from({ length: 5 }, () => new ApiError('stale', 409));
+    await save();
+    expect(api.edits).toHaveLength(5);
+    expect(screen.getByRole('alert')).toHaveTextContent(t.edit.busy);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps the changed-elsewhere warning on screen while a play is open', async () => {
+    const api = new FakeDay(final());
+    show(api, '/m/rr1');
+    await tap(t.edit.start);
+    await tap(/Extra point 1 điểm/);
+    api.change(withMatch(api.bundle, 'rr1', { plays: rows(td, xp, td) }));
+    await poll();
+    expect(screen.getByRole('alert')).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(t.edit.changed);
+  });
+
+  it('counts input in an open play form as unsaved', async () => {
+    const router = show(new FakeDay(final()), '/m/rr1');
+    await tap(t.edit.start);
+    await tap(/Extra point 1 điểm/);
+    await tap(t.score.points(2));
+    await act(async () => {
+      await router.navigate('/t/x');
+    });
+    expect(router.state.location.pathname).toBe('/m/rr1');
+    expect(screen.getByRole('dialog')).toHaveTextContent(t.edit.leaveAsk);
+  });
+
+  it('leaves freely from a form nothing was entered in', async () => {
+    const router = show(new FakeDay(final()), '/m/rr1');
+    await tap(t.edit.start);
+    await tap(/Extra point 1 điểm/);
+    await tap(t.score.points(2));
+    await tap(t.score.cancel);
+    await tap(t.score.insertFirst);
+    await act(async () => {
+      await router.navigate('/t/x');
+    });
+    expect(router.state.location.pathname).toBe('/t/x');
   });
 
   it('asks before leaving or cancelling with unsaved edits', async () => {

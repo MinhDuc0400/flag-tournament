@@ -25,7 +25,17 @@ export class FakeDay implements MatchDayApi {
   tokens = 0;
   picks: string[][] = [];
 
+  /** Replies to edits and patches wait for this. */
+  private gate: Promise<void> | null = null;
+
   constructor(public bundle: OrganizerBundle) {}
+
+  /** Holds edits and patches until the returned function is called. */
+  hold(): () => Promise<void> {
+    let release = () => {};
+    this.gate = new Promise((resolve) => (release = resolve));
+    return () => act(async () => release());
+  }
 
   change(next: OrganizerBundle): OrganizerBundle {
     this.bundle = { ...next, rev: this.bundle.rev + 1 };
@@ -48,6 +58,7 @@ export class FakeDay implements MatchDayApi {
   };
   patchMatch = async (id: string, body: PatchMatchBody) => {
     this.patches.push(body);
+    await this.gate;
     return this.change(withMatch(this.bundle, id, body));
   };
   setManual = async (id: string, home: number, away: number) => {
@@ -60,6 +71,7 @@ export class FakeDay implements MatchDayApi {
   };
   editPlays = async (id: string, rev: number, plays: PlayRow[]) => {
     this.edits.push({ rev, plays });
+    await this.gate;
     this.beforeEdit?.();
     this.beforeEdit = null;
     const error = this.editErrors.shift();

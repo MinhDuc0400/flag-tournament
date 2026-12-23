@@ -57,7 +57,14 @@ export function MatchSettings({
   );
 
   const save = async () => {
-    if (await onSave(sent)) setChanges({});
+    if (!(await onSave(sent))) return;
+    // What was edited again while this was on its way is still to be saved.
+    setChanges(
+      (now) =>
+        Object.fromEntries(
+          Object.entries(now).filter(([key, value]) => sent[key as keyof PatchMatchBody] !== value),
+        ) as PatchMatchBody,
+    );
   };
 
   return (

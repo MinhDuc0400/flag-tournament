@@ -8,7 +8,7 @@ import { effectiveClock, effectiveFlags, type MatchView } from '@/domain/bundle'
 import { activePlays, byOrd, ordBetween, scoreOf } from '@/domain/play';
 import type { ID, Play, PlayRow } from '@/domain/types';
 import { t } from '@/i18n/vi';
-import { PlayLog } from '@/features/score/PlayLog';
+import { PlayLog, type FormState } from '@/features/score/PlayLog';
 import { playerLabel } from '@/features/shared/labels';
 import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
@@ -51,23 +51,31 @@ export function EditFinalMatch({
   const [draft, setDraft] = useState(match.plays);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** A play's own form has its own buttons. */
-  const [formOpen, setFormOpen] = useState(false);
+  const [form, setForm] = useState<FormState>('closed');
   const [asking, setAsking] = useState<'cancel' | 'reload' | null>(null);
   /** Set just before closing, so that leaving is not held up. */
   const done = useRef(false);
+  /** False once this editor is gone: nothing more may be sent for it. */
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   const dirty = playsMark(draft) !== playsMark(base.plays);
   // A save whose reply was lost leaves the server holding exactly this draft: that is not a conflict.
   const changed = matchMark(match) !== matchMark(base) && playsMark(match.plays) !== playsMark(draft);
 
-  const blocker = useBlocker(() => dirty && !done.current);
+  const unsaved = dirty || form === 'typed';
+  const blocker = useBlocker(() => unsaved && !done.current);
   useEffect(() => {
-    if (!dirty) return;
+    if (!unsaved) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  }, [unsaved]);
 
   const close = () => {
     done.current = true;
@@ -96,20 +104,23 @@ export function EditFinalMatch({
       }
       try {
         const reply = await api.editPlays(matchId, current.rev, draft);
+        if (!alive.current) return;
         done.current = true;
         return onSaved(reply);
       } catch (err) {
+        if (!alive.current) return;
         const moved = err instanceof ApiError && (err.code === 'stale' || err.code === 'locked');
         if (!moved) {
           console.warn('could not save the plays', err);
           return setError(explain(err));
         }
         const fresh = await reload();
+        if (!alive.current) return;
         if (!fresh) return setError(t.edit.offline);
         current = fresh;
       }
     }
-    setError(t.edit.offline);
+    setError(t.edit.busy);
   };
 
   const save = async () => {
@@ -150,35 +161,38 @@ export function EditFinalMatch({
         teams={teams}
         periods={effectiveClock(bundle, base).periods}
         live={base.live ?? undefined}
+        readOnly={saving}
         onEdit={(id, data) => setDraft((rows) => rows.map((r) => (r.id === id ? { ...r, data } : r)))}
         onRemove={(id) => setDraft((rows) => rows.map((r) => (r.id === id ? { ...r, deleted: true } : r)))}
         onInsert={insert}
-        onFormOpen={setFormOpen}
+        onForm={setForm}
       />
-      <div
-        hidden={formOpen}
-        className="sticky bottom-0 flex flex-col [&[hidden]]:hidden gap-2 bg-white py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-      >
+      <div className="sticky bottom-0 flex flex-col gap-2 bg-white py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {changed && !saving && (
           <>
             <ErrorBanner>{t.edit.changed}</ErrorBanner>
-            <Button onClick={() => (dirty ? setAsking('reload') : reset())}>{t.edit.reload}</Button>
+            {form === 'closed' && (
+              <Button onClick={() => (dirty ? setAsking('reload') : reset())}>{t.edit.reload}</Button>
+            )}
           </>
         )}
         {error && !changed && <ErrorBanner>{error}</ErrorBanner>}
-        <div className="grid grid-cols-2 gap-2">
-          <Button size="lg" onClick={() => (dirty ? setAsking('cancel') : close())}>
-            {t.edit.cancel}
-          </Button>
-          <Button
-            size="lg"
-            variant="primary"
-            disabled={!dirty || saving || changed}
-            onClick={() => void save()}
-          >
-            {saving ? t.edit.saving : t.edit.save}
-          </Button>
-        </div>
+        {/* A play's own form has its own buttons. */}
+        {form === 'closed' && (
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="lg" disabled={saving} onClick={() => (dirty ? setAsking('cancel') : close())}>
+              {t.edit.cancel}
+            </Button>
+            <Button
+              size="lg"
+              variant="primary"
+              disabled={!dirty || saving || changed}
+              onClick={() => void save()}
+            >
+              {saving ? t.edit.saving : t.edit.save}
+            </Button>
+          </div>
+        )}
       </div>
       {asking && (
         <ConfirmSheet
@@ -190,8 +204,8 @@ export function EditFinalMatch({
       )}
       {blocker.state === 'blocked' && (
         <ConfirmSheet
-          title={t.edit.leaveTitle}
-          question={t.edit.leaveAsk}
+          title={saving ? t.edit.leaveSavingTitle : t.edit.leaveTitle}
+          question={saving ? t.edit.leaveSaving : t.edit.leaveAsk}
           onConfirm={() => blocker.proceed()}
           onClose={() => blocker.reset()}
         />

@@ -10,6 +10,9 @@ import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import { NumberField } from '@/ui/NumberField';
 
+type Score = Record<Side, number>;
+const shown = (s: Score) => `${s.home}–${s.away}`;
+
 export function ManualResult({
   match,
   names,
@@ -26,8 +29,13 @@ export function ManualResult({
   onSave: (home: number, away: number) => void;
   onClear: () => void;
 }) {
-  // Taken once: a running score must not move the numbers under the organizer's thumb.
-  const [score, setScore] = useState(() => matchScore(match));
+  const current = matchScore(match);
+  // The fields follow the score until the organizer edits one; `from` is what it was then.
+  const [typed, setTyped] = useState<{ score: Score; from: Score } | null>(null);
+  const score = typed?.score ?? current;
+  const touch = () => setTyped((was) => was ?? { score: current, from: current });
+  const set = (side: Side, n: number) =>
+    setTyped((was) => ({ from: was?.from ?? current, score: { ...(was?.score ?? current), [side]: n } }));
   const [asking, setAsking] = useState<'save' | 'clear' | null>(null);
   const [tied, setTied] = useState(false);
 
@@ -43,7 +51,8 @@ export function ManualResult({
     const level = match.stage !== 'rr' && score.home === score.away;
     setTied(level);
     if (level) return;
-    if (beingScored) setAsking('save');
+    const moved = typed !== null && shown(typed.from) !== shown(current);
+    if (beingScored || match.status === 'final' || moved) setAsking('save');
     else save();
   };
 
@@ -51,7 +60,8 @@ export function ManualResult({
     <section className="flex flex-col gap-2 rounded-[10px] border border-ink/20 p-3">
       <h2 className="font-display text-2xl font-bold">{t.manual.title}</h2>
       <p className="text-sm">{t.manual.hint}</p>
-      <div className="grid grid-cols-2 items-end gap-2">
+      {/* Any input is an edit, also one that types the number already there. */}
+      <div className="grid grid-cols-2 items-end gap-2" onChange={touch}>
         {SIDES.map((side) => (
           <NumberField
             key={side}
@@ -59,7 +69,7 @@ export function ManualResult({
             value={score[side]}
             min={0}
             max={200}
-            onChange={(n) => setScore((s) => ({ ...s, [side]: n }))}
+            onChange={(n) => set(side, n)}
           />
         ))}
       </div>
@@ -77,7 +87,9 @@ export function ManualResult({
           title={asking === 'save' ? t.manual.title : t.manual.clear}
           question={
             asking === 'save'
-              ? t.manual.busyAsk
+              ? `${t.manual.numbers(shown(current), shown(score))} ${
+                  beingScored ? t.manual.busyAsk : t.manual.saveAsk
+                }`
               : activePlays(match.plays).length > 0
                 ? t.manual.clearToReview
                 : t.manual.clearToScheduled

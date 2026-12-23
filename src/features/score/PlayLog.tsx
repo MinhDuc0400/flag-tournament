@@ -8,6 +8,8 @@ import { ErrorBanner } from '@/ui/ErrorBanner';
 import { playText, type Teams } from './labels';
 import { PlayEditor } from './PlayEditor';
 
+export type FormState = 'closed' | 'open' | 'typed';
+
 export interface PlayLogProps {
   /** Rows of one match; deleted ones are left out. */
   plays: PlayRow[];
@@ -22,8 +24,8 @@ export interface PlayLogProps {
   onRemove?: (id: ID) => void | Promise<void>;
   /** After the row `afterId`, or first when null. */
   onInsert?: (afterId: ID | null, play: Play) => void | Promise<void>;
-  /** Told when a play's form opens or closes, to get other buttons out of its way. */
-  onFormOpen?: (open: boolean) => void;
+  /** Told about a play's form: `typed` once it holds something not yet saved. */
+  onForm?: (form: FormState) => void;
 }
 
 type Editing = { mode: 'edit'; id: ID } | { mode: 'insert'; afterId: ID | null };
@@ -41,15 +43,16 @@ export function PlayLog({
   onEdit,
   onRemove,
   onInsert,
-  onFormOpen,
+  onForm,
 }: PlayLogProps) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [failed, setFailed] = useState(false);
   const rows = plays.filter((r) => !r.deleted).sort(byOrd);
   const busy = useRef(false);
   const all = rows.map((r) => r.data);
-  const formOpen = editing !== null;
-  useEffect(() => onFormOpen?.(formOpen), [formOpen, onFormOpen]);
+  const [typed, setTyped] = useState(false);
+  const form: FormState = editing === null ? 'closed' : typed ? 'typed' : 'open';
+  useEffect(() => onForm?.(form), [form, onForm]);
 
   const apply = async (run: () => void | Promise<void> | undefined) => {
     // A second submit while the first is being written would add the play twice.
@@ -112,6 +115,7 @@ export function PlayLog({
             flags={flags}
             live={live}
             teams={teams}
+            onDirty={setTyped}
             onCancel={() => setEditing(null)}
             onSave={(play) =>
               void apply(() =>

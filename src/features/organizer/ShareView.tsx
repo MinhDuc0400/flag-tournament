@@ -8,7 +8,7 @@ export function ShareView({ bundle }: { bundle: OrganizerBundle }) {
     <QrCard
       link={`${location.origin}/v/${bundle.viewSlug}`}
       title={t.day.viewLink}
-      name={t.day.viewLink}
+      name={bundle.setup.name.trim() || t.home.unnamed}
       detail={t.day.viewHint}
     />
   );

@@ -34,7 +34,7 @@ describe('tournament day', () => {
     expect(link).toHaveAttribute('href', '/t/x/setup/teams');
     await tap(t.day.tabs.share);
     expect(screen.getByDisplayValue(/\/v\/view-slug$/)).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: t.qr.alt(t.day.viewLink) })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: t.qr.alt('Giải mùa đông') })).toBeInTheDocument();
   });
 
   it('warns of an outdated schedule, double booked referees and overtaken pairings', async () => {
