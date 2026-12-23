@@ -5,6 +5,7 @@ import { createAuthPort } from '../auth/port';
 import { createNeonDb } from '../db/client';
 import { readEnv } from '../env';
 import { createApp } from './app';
+import { describeError } from './logging';
 import './routeModules';
 
 type Handler = (req: Request) => Promise<Response>;
@@ -27,7 +28,7 @@ export async function fetchHandler(req: Request): Promise<Response> {
     )(req);
   } catch (err) {
     handler = undefined;
-    console.error('flagt api failed', err);
+    console.error('flagt api failed', describeError(err));
     return new Response('{}', { status: 500, headers: { 'content-type': 'application/json' } });
   }
 }

@@ -69,7 +69,7 @@ export async function loadBundles(db: Db, list: TournamentRow[]): Promise<Organi
     .select()
     .from(matches)
     .where(inArray(matches.tournamentId, ids))
-    .orderBy(asc(matches.ord), asc(matches.round), asc(matches.field));
+    .orderBy(asc(matches.ord), asc(matches.round), asc(matches.field), asc(matches.id));
   const playRows = await db
     .select()
     .from(plays)

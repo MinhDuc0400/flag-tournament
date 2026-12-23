@@ -3,7 +3,16 @@ import { z } from 'zod';
 import type { Bundle, MatchView } from '@/domain/bundle';
 import type { SlotRef } from '@/domain/schedule';
 import type { Setup } from '@/domain/setup';
-import type { ClockConfig, ID, LiveState, Play, PlayRow, StatFlags } from '@/domain/types';
+import type {
+  ClockConfig,
+  ID,
+  LiveState,
+  MatchStatus,
+  Play,
+  PlayRow,
+  Stage,
+  StatFlags,
+} from '@/domain/types';
 
 export type { Bundle, MatchView };
 
@@ -60,6 +69,8 @@ const weight = z.number().finite().min(-1000).max(1000);
 const MAX_TEAMS = 4;
 const MAX_PLAYERS = 30;
 const MAX_REFEREES = 50;
+/** Most play rows a match holds, and so the most one request carries. */
+export const MAX_PLAYS = 1000;
 
 export const StatFlagsSchema: z.ZodType<StatFlags> = z
   .object({
@@ -136,7 +147,7 @@ export const SetupSchema: z.ZodType<Setup> = z
 
 const SideSchema = z.enum(['home', 'away']);
 const WhoSchema = IdSchema.nullable();
-const base = { side: SideSchema, period: int(1, 100) };
+const base = { side: SideSchema, period: int(1, 20) };
 const play = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
   z.object({ ...base, type: z.literal(type), ...shape }).strict();
 
@@ -151,7 +162,7 @@ export const PlaySchema: z.ZodType<Play> = z.discriminatedUnion('type', [
   play('run', { r: WhoSchema, d: WhoSchema }),
   play('safety', { d: WhoSchema }),
   play('dtd', { d: WhoSchema, fromInt: z.boolean(), passer: WhoSchema }),
-  play('adjust', { delta: int(-1000, 1000), reason: text(200) }),
+  play('adjust', { delta: int(-50, 50), reason: text(200) }),
   play('possession', {}),
   play('timeout', {}),
   play('qb', { r: IdSchema }),
@@ -184,6 +195,7 @@ const SlotRefSchema: z.ZodType<SlotRef> = z.union([
   z.object({ kind: z.enum(['winner', 'loser']), matchKey: z.string() }),
 ]);
 
+const MatchStatusSchema = z.enum(['scheduled', 'live', 'review', 'final']);
 const StageSchema = z.enum(['rr', 'semi', 'third', 'final']);
 const FieldSchema = z.union([z.literal(1), z.literal(2)]);
 
@@ -201,7 +213,7 @@ export const MatchViewSchema: z.ZodType<MatchView> = z.object({
   awayId: IdSchema.nullable(),
   refMainId: IdSchema.nullable(),
   refSideId: IdSchema.nullable(),
-  status: z.enum(['scheduled', 'live', 'review', 'final']),
+  status: MatchStatusSchema,
   statsOverride: StatFlagsSchema.nullable(),
   clockOverride: ClockConfigSchema.nullable(),
   live: LiveStateSchema.nullable(),
@@ -263,3 +275,66 @@ export const PatchMatchBodySchema = z
   .partial()
   .strict();
 export type PatchMatchBody = z.infer<typeof PatchMatchBodySchema>;
+
+// Scoring a match. The scorer's link is the credential: these shapes carry no email, person id or token.
+
+export interface ScoreTeam {
+  id: ID;
+  name: string;
+  color: string;
+  players: { id: ID; name: string; jersey: string; isQb: boolean }[];
+}
+export interface ScoreContext {
+  tournamentName: string;
+  matchId: ID;
+  label: string;
+  stage: Stage;
+  field: 1 | 2;
+  startTime: string;
+  home: ScoreTeam | null;
+  away: ScoreTeam | null;
+  refMain: string | null;
+  refSide: string | null;
+  defaults: { stats: StatFlags; clock: ClockConfig };
+}
+export interface ScoreSnapshot {
+  ctx: ScoreContext;
+  status: MatchStatus;
+  live: LiveState | null;
+  plays: PlayRow[];
+  lastPushAt: string | null;
+}
+/** `GET /api/score/:token?w=<writerId>`. */
+export type ScorePeek = ScoreSnapshot & { writer: 'none' | 'other' | 'you' };
+export interface PushBody {
+  writerId: ID;
+  pushId: ID;
+  status: MatchStatus;
+  live: LiveState | null;
+  /** Only the rows that changed. */
+  plays: PlayRow[];
+}
+export interface PushOk {
+  ctx: ScoreContext;
+}
+
+export const ClaimBodySchema = z.object({ writerId: IdSchema, force: z.boolean() }).strict();
+/** Enough of a push to decide whether this device may write at all. */
+export const PushEnvelopeSchema = z.object({ writerId: IdSchema, pushId: IdSchema });
+export const PushBodySchema: z.ZodType<PushBody> = z
+  .object({
+    writerId: IdSchema,
+    pushId: IdSchema,
+    status: MatchStatusSchema,
+    live: LiveStateSchema.nullable(),
+    plays: z.array(PlayRowSchema).max(MAX_PLAYS),
+  })
+  .strict();
+
+// Organizer corrections.
+
+export const ManualBodySchema = z.object({ home: int(0, 200), away: int(0, 200) }).strict();
+export const EditPlaysBodySchema = z
+  .object({ rev: z.number().int(), plays: z.array(PlayRowSchema).max(MAX_PLAYS) })
+  .strict();
+export const PicksBodySchema = z.object({ order: z.array(IdSchema) }).strict();

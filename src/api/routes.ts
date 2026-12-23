@@ -10,5 +10,12 @@ export const API = {
   patchMatch: 'PATCH /api/matches/:id',
   newToken: 'POST /api/matches/:id/token',
   listPeople: 'GET /api/people',
+  scorePeek: 'GET /api/score/:token',
+  scoreClaim: 'POST /api/score/:token/claim',
+  scorePush: 'POST /api/score/:token/push',
+  setManual: 'POST /api/matches/:id/manual',
+  clearManual: 'DELETE /api/matches/:id/manual',
+  editPlays: 'PUT /api/matches/:id/plays',
+  setPicks: 'POST /api/tournaments/:id/picks',
 } as const;
 // Status codes: 200 ok, 201 created, 204 no body; errors use ApiError (server/http/respond.ts).

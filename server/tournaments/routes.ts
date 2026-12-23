@@ -1,10 +1,13 @@
 /** Organizer API. Someone else's tournament or match is indistinguishable from a missing one. */
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { z } from 'zod';
 import {
+  EditPlaysBodySchema,
   EmptyBodySchema,
   MakeScheduleBodySchema,
+  ManualBodySchema,
   PatchMatchBodySchema,
+  PicksBodySchema,
   SaveSetupBodySchema,
   type OrganizerBundle,
   type PeopleList,
@@ -12,17 +15,25 @@ import {
   type TournamentList,
 } from '@/api/contract';
 import { finalRanking } from '@/domain/bracket';
-import { bracketOf, tableOf } from '@/domain/bundle';
+import { bracketOf, matchScore, tableOf } from '@/domain/bundle';
 import { lockedChanges, validateSetup, type Setup } from '@/domain/setup';
 import { activePlays } from '@/domain/play';
 import type { ID } from '@/domain/types';
 import type { Db } from '../db/client';
-import { matches, people, referees, tournaments } from '../db/schema';
+import { matches, people, plays, referees, teams, tournaments } from '../db/schema';
 import { registerRoutes, type Handler, type HandlerCtx } from '../http/app';
 import { requireUser } from '../http/guards';
 import { errorResponse, json } from '../http/respond';
 import { bundleById, loadBundle, loadBundles, type TournamentRow } from './bundle';
-import { refreshPairings, replaceSchedule, replaceToken, updateMatch } from './matches';
+import {
+  playersOfMatch,
+  playsAllowed,
+  refreshPairings,
+  replacePlays,
+  replaceSchedule,
+  replaceToken,
+  updateMatch,
+} from './matches';
 import { idsAllowed, insertTournament, lockTournament, touch, writeSetup } from './setupRepo';
 
 /** One snapshot for all the queries of a bundle, so it matches its `rev`. */
@@ -94,6 +105,11 @@ function usedPlayers(list: OrganizerBundle['matches']): Set<ID> {
     for (const key of ['r', 'd', 'passer'] as const) {
       const who = (play as Partial<Record<typeof key, string | null>>)[key];
       if (who) used.add(who);
+    }
+  }
+  for (const m of list) {
+    for (const qb of Object.values(m.live?.startQb ?? {})) {
+      if (qb) used.add(qb);
     }
   }
   return used;
@@ -205,6 +221,80 @@ registerRoutes({
     return writeMatch(deps.db, paramId(params), user.id, (tx, match) =>
       replaceToken(tx, match.tournamentId, match.id),
     );
+  }),
+
+  setManual: signedIn(async ({ req, params, deps, user }) => {
+    const input = await parseBody(req, ManualBodySchema);
+    if (input instanceof Response) return input;
+    return writeMatch(deps.db, paramId(params), user.id, async (tx, match) => {
+      if (!match.homeId || !match.awayId) return errorResponse('invalid');
+      if (match.stage !== 'rr' && input.home === input.away) return errorResponse('tie');
+      await tx
+        .update(matches)
+        .set({ manual: input, status: 'final', writerId: null })
+        .where(eq(matches.id, match.id));
+      await refreshPairings(tx, match.tournamentId);
+    });
+  }),
+
+  clearManual: signedIn(async ({ params, deps, user }) =>
+    writeMatch(deps.db, paramId(params), user.id, async (tx, match) => {
+      if (!match.manual) return errorResponse('locked');
+      const [play] = await tx
+        .select({ id: plays.id })
+        .from(plays)
+        .where(and(eq(plays.matchId, match.id), eq(plays.deleted, false)))
+        .limit(1);
+      await tx
+        .update(matches)
+        .set({ manual: null, status: play ? 'review' : 'scheduled', writerId: null })
+        .where(eq(matches.id, match.id));
+      await refreshPairings(tx, match.tournamentId);
+    }),
+  ),
+
+  editPlays: signedIn(async ({ req, params, deps, user }) => {
+    const input = await parseBody(req, EditPlaysBodySchema);
+    if (input instanceof Response) return input;
+    return writeMatch(deps.db, paramId(params), user.id, async (tx, match) => {
+      if (match.status !== 'final') return errorResponse('locked');
+      const bundle = await bundleById(tx, match.tournamentId);
+      if (bundle.rev !== input.rev) return errorResponse('stale');
+      const view = bundle.matches.find((m) => m.id === match.id);
+      if (!view) return errorResponse('not-found');
+      if (!playsAllowed(view.plays, input.plays, playersOfMatch(bundle, view))) {
+        return errorResponse('invalid');
+      }
+      const score = matchScore({ ...view, plays: input.plays });
+      if (view.stage !== 'rr' && score.home === score.away) return errorResponse('tie');
+      await replacePlays(tx, match.id, input.plays);
+      await refreshPairings(tx, match.tournamentId);
+    });
+  }),
+
+  setPicks: signedIn(async ({ req, params, deps, user }) => {
+    const id = paramId(params);
+    if (!id) return errorResponse('not-found');
+    const input = await parseBody(req, PicksBodySchema);
+    if (input instanceof Response) return input;
+    const { order } = input;
+    return write(deps.db, id, user.id, async (tx, row) => {
+      const distinct = new Set(order).size === order.length;
+      if (!distinct || order.length < 2 || order.length > 4) return errorResponse('invalid');
+      const own = await tx
+        .select({ id: teams.id })
+        .from(teams)
+        .where(and(eq(teams.tournamentId, row.id), inArray(teams.id, order)));
+      if (own.length !== order.length) return errorResponse('invalid');
+      const others = row.picks.filter(
+        (pick) => pick.length !== order.length || !pick.every((teamId) => order.includes(teamId)),
+      );
+      await tx
+        .update(tournaments)
+        .set({ picks: [...others, order] })
+        .where(eq(tournaments.id, row.id));
+      await refreshPairings(tx, row.id);
+    });
   }),
 
   listPeople: signedIn(async ({ deps, user }) => {

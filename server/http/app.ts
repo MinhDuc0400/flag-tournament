@@ -4,6 +4,7 @@ import type { AuthPort } from '../auth/port';
 import type { Db } from '../db/client';
 import type { ServerEnv } from '../env';
 import { checkContentType, readBodyCapped, requireUser } from './guards';
+import { describeError } from './logging';
 import { errorResponse, json } from './respond';
 
 export interface AppDeps {
@@ -41,7 +42,13 @@ export function missingRoutes(routes: Readonly<RouteTable>): RouteKey[] {
 }
 
 /** Routes that work without a session. */
-const PUBLIC_ROUTES: ReadonlySet<RouteKey> = new Set<RouteKey>(['testSignIn']);
+const PUBLIC_ROUTES: ReadonlySet<RouteKey> = new Set<RouteKey>([
+  'testSignIn',
+  // The match link is the credential.
+  'scorePeek',
+  'scoreClaim',
+  'scorePush',
+]);
 
 interface Compiled {
   key: RouteKey;
@@ -143,7 +150,7 @@ export function createApp(deps: AppDeps): (req: Request) => Promise<Response> {
     try {
       return withCookies(await run(req, cookies), cookies);
     } catch (err) {
-      console.error(err);
+      console.error('api request failed', describeError(err));
       return json({}, 500);
     }
   };

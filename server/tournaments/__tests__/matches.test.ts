@@ -128,8 +128,8 @@ describe('newToken', () => {
 describe('refreshPairings', () => {
   it('đủ 6 trận vòng tròn thì điền chung kết; saveSetup đổi điểm xếp hạng thì cặp đổi theo', async () => {
     const b = await scheduled(t);
-    const [a, c, d, e] = b.setup.teams.map((team) => team.id);
-    // Team a: one win and two losses; team c: three draws.
+    const [a, c, , e] = b.setup.teams.map((team) => team.id);
+    // Teams in seed order: a (win, draw, loss), c (three draws), d (draw, two losses), e (two wins, draw).
     const scores: Record<string, [number, number]> = {
       rr1: [6, 6],
       rr2: [0, 6],
@@ -153,16 +153,15 @@ describe('refreshPairings', () => {
     };
 
     await refreshPairings(t.db, b.id);
-    // rr: e 7, c 3, d 4, a 4 -> d and a split on goal difference.
-    const before = await pair();
-    expect(before[0]).toBe(e);
+    // Win 3, draw 1: e 7, a 4, c 3, d 1.
+    expect(await pair()).toEqual([e, a]);
 
     const current = await get(t, b.id);
     const next = await ok(
       await save(t, current, { ...current.setup, standingPoints: { win: 3, draw: 3, loss: 0 } }),
     );
     const after = next.matches.find((m) => m.id === final.id)!;
-    expect([after.homeId, after.awayId]).not.toEqual(before);
-    expect([a, c, d, e]).toContain(after.awayId);
+    // Win 3, draw 3: e and c 9 (head to head drawn, e better on difference), a 6, d 3.
+    expect([after.homeId, after.awayId]).toEqual([e, c]);
   });
 });

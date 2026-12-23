@@ -105,21 +105,25 @@ export async function idsAllowed(
   return own.length === personIds.length;
 }
 
-/** Gives new named players a person, and renames the person of a renamed player. */
+/**
+ * Gives new named players a person, and renames the person of a renamed player. A saved player sent without
+ * a `personId` keeps theirs: clients autosave again before they have seen the reply that carried it.
+ */
 async function syncPeople(tx: Db, ownerId: string, prev: Setup, next: Setup): Promise<Setup> {
   const before = new Map(prev.teams.flatMap((team) => team.players.map((p) => [p.id, p])));
   const created: { id: string; ownerId: string; name: string }[] = [];
   const renamed = new Map<string, string>();
   const nextTeams = next.teams.map((team) => ({
     ...team,
-    players: team.players.map((p) => {
+    players: team.players.map((sent) => {
+      const old = before.get(sent.id);
+      const p = sent.personId === null && old ? { ...sent, personId: old.personId } : sent;
       if (!p.name.trim()) return p;
       if (p.personId === null) {
         const id = nanoid();
         created.push({ id, ownerId, name: p.name });
         return { ...p, personId: id };
       }
-      const old = before.get(p.id);
       if (old && old.personId === p.personId && old.name !== p.name) renamed.set(p.personId, p.name);
       return p;
     }),

@@ -98,7 +98,7 @@ export function bracketOf(b: Bundle): BracketMatch[] {
   }));
 }
 
-function matchLabel(m: MatchView): string {
+export function matchLabel(m: MatchView): string {
   return m.stage === 'rr' ? t.match.label(m.round, m.field) : t.match[m.stage];
 }
 

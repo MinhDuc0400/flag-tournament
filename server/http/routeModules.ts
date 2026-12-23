@@ -3,3 +3,4 @@
 // module is added here once.
 // `me` and `testSignIn` are registered by ./app itself.
 import '../tournaments/routes';
+import '../score/routes';
