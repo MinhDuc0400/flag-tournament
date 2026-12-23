@@ -6,6 +6,10 @@ export const t = {
     notFound: 'Không tìm thấy trang',
     home: 'Về trang chủ',
   },
+  update: {
+    ready: 'Đã có bản mới của app.',
+    apply: 'Cập nhật',
+  },
   common: {
     close: 'Đóng',
   },

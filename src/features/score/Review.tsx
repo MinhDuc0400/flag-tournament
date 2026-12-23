@@ -43,6 +43,15 @@ export function Review({ token, stage, teams, live, rows, confirmed, readOnly }:
   const stats = matchStats(plays);
   const unknown = unknownCount(plays);
   const confirmable = canConfirm(stage, plays);
+  // Someone can be in the numbers with nothing to show: an intercepted QB while offense is off.
+  const lines = SIDES.map((side) => ({
+    side,
+    players: teams[side].players.flatMap((player) => {
+      const line = stats.get(player.id);
+      const text = line ? statText(line, live.stats.offense) : '';
+      return text ? [{ ...player, text }] : [];
+    }),
+  })).filter(({ players }) => players.length > 0);
 
   const save = async (run: () => Promise<void>) => {
     setBusy(true);
@@ -160,28 +169,24 @@ export function Review({ token, stage, teams, live, rows, confirmed, readOnly }:
 
       <section>
         <h2 className="font-display text-2xl font-bold">{t.score.playerStats}</h2>
-        {stats.size === 0 && <p>{t.score.noStats}</p>}
-        {SIDES.map((side) => {
-          const players = teams[side].players.filter((p) => stats.has(p.id));
-          if (players.length === 0) return null;
-          return (
-            <div key={side} className="mt-2">
-              <h3 className="truncate font-semibold" style={{ color: teams[side].color }}>
-                {teams[side].name}
-              </h3>
-              <ul>
-                {players.map((player) => (
-                  <li key={player.id} className="border-t border-ink/15 py-1">
-                    <p className="truncate font-semibold">
-                      #{player.jersey} {player.name}
-                    </p>
-                    <p className="text-sm">{statText(stats.get(player.id)!, live.stats.offense)}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
+        {lines.length === 0 && <p>{t.score.noStats}</p>}
+        {lines.map(({ side, players }) => (
+          <div key={side} className="mt-2">
+            <h3 className="truncate font-semibold" style={{ color: teams[side].color }}>
+              {teams[side].name}
+            </h3>
+            <ul>
+              {players.map((player) => (
+                <li key={player.id} className="border-t border-ink/15 py-1">
+                  <p className="truncate font-semibold">
+                    #{player.jersey} {player.name}
+                  </p>
+                  <p className="text-sm">{player.text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </section>
 
       {readOnly && (

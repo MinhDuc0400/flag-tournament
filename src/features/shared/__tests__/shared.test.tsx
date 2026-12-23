@@ -174,6 +174,19 @@ describe('BoxScore', () => {
     expect(scorer).toHaveTextContent(t.score.stats.td(2));
   });
 
+  it('leaves out a player with nothing to show, such as a QB intercepted while offense is off', () => {
+    const int: Play = { type: 'int', side: 'home', period: 1, d: 't2-2', passer: 't1-1' };
+    const bundle = withMatch(makeBundle(), 'rr1', {
+      status: 'final',
+      statsOverride: LEVELS.basic,
+      plays: rows(int),
+    });
+    render(<BoxScore bundle={bundle} match={bundle.matches[0]!} />);
+    expect(screen.getByText('#2 Người 22')).toBeInTheDocument();
+    expect(screen.queryByText('#1 Người 11')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 4, name: 'Cá Mập' })).toBeNull();
+  });
+
   it('says a typed result has no stats and shows no period table', () => {
     const bundle = withMatch(makeBundle(), 'rr1', { status: 'final', manual: { home: 20, away: 0 } });
     render(<BoxScore bundle={bundle} match={bundle.matches[0]!} />);

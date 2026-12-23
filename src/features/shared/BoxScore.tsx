@@ -32,7 +32,13 @@ export function BoxScore({ bundle, match }: { bundle: Bundle; match: MatchView }
   const unknown = unknownCount(plays);
   const players = (side: Side) => {
     const id = side === 'home' ? match.homeId : match.awayId;
-    return bundle.setup.teams.find((team) => team.id === id)?.players.filter((p) => stats.has(p.id)) ?? [];
+    const roster = bundle.setup.teams.find((team) => team.id === id)?.players ?? [];
+    // Someone can be in the numbers with nothing to show: an intercepted QB while offense is off.
+    return roster.flatMap((player) => {
+      const line = stats.get(player.id);
+      const text = line ? statText(line, offense) : '';
+      return text ? [{ ...player, text }] : [];
+    });
   };
 
   return (
@@ -95,7 +101,7 @@ export function BoxScore({ bundle, match }: { bundle: Bundle; match: MatchView }
                         <p className="break-words font-semibold">
                           #{player.jersey} {player.name}
                         </p>
-                        <p className="text-sm">{statText(stats.get(player.id)!, offense)}</p>
+                        <p className="text-sm">{player.text}</p>
                       </li>
                     ))}
                   </ul>

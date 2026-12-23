@@ -40,6 +40,14 @@ describe('summary', () => {
     expect(screen.getByText(s.unknownCount(2))).toBeInTheDocument();
   });
 
+  it('leaves out a player with nothing to show, such as a QB intercepted while offense is off', async () => {
+    const int: Play = { type: 'int', side: 'home', period: 1, d: 'a4', passer: 'h7' };
+    renderScore(makeServer({ status: 'review', plays: [int] }));
+    expect(await screen.findByText('#4 Huy')).toBeInTheDocument();
+    expect(screen.queryByText('#7 Duy')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 3, name: 'Cá Mập' })).toBeNull();
+  });
+
   it.each([
     ['basic', false],
     ['full', true],

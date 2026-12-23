@@ -1,4 +1,4 @@
-import { createBrowserRouter, Link, type RouteObject } from 'react-router-dom';
+import { createBrowserRouter, Link, Outlet, type RouteObject } from 'react-router-dom';
 import { HomePage } from '@/features/organizer/HomePage';
 import { MatchPage } from '@/features/organizer/MatchPage';
 import { TournamentPage } from '@/features/organizer/TournamentPage';
@@ -9,6 +9,8 @@ import { ViewerLayout } from '@/features/viewer/ViewerLayout';
 import { ViewerMatch } from '@/features/viewer/ViewerMatch';
 import { ViewerPage } from '@/features/viewer/ViewerPage';
 import { t } from '@/i18n/vi';
+import { appUpdate } from './pwa';
+import { UpdatePrompt } from './UpdatePrompt';
 
 function NotFound() {
   return (
@@ -21,7 +23,17 @@ function NotFound() {
   );
 }
 
-export const routes: RouteObject[] = [
+/** Around every page. */
+function Root() {
+  return (
+    <>
+      <UpdatePrompt update={appUpdate} />
+      <Outlet />
+    </>
+  );
+}
+
+const pages: RouteObject[] = [
   { path: '/', element: <HomePage /> },
   { path: '/t/:id', element: <TournamentPage /> },
   { path: '/m/:id', element: <MatchPage /> },
@@ -38,5 +50,7 @@ export const routes: RouteObject[] = [
   },
   { path: '*', element: <NotFound /> },
 ];
+
+export const routes: RouteObject[] = [{ element: <Root />, children: pages }];
 
 export const createAppRouter = () => createBrowserRouter(routes);

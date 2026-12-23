@@ -15,7 +15,10 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/barlow-condensed/vietnamese-600.css';
 import '@fontsource/barlow-condensed/vietnamese-700.css';
 import '../index.css';
+import { appUpdate } from './pwa';
 import { createAppRouter } from './router';
+
+appUpdate.start();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root is missing');
