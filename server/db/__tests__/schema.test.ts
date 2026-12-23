@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '../../test/testDb';
-import { createNeonDb, rowsOf } from '../client';
+import { createNeonDb, createNeonPool, rowsOf } from '../client';
 
 describe('server db', () => {
   it('migrations create the auth and tournament tables on PGlite', async () => {
@@ -23,6 +23,24 @@ describe('server db', () => {
       'user',
       'verification',
     ]);
+  });
+
+  it('survives an idle connection being closed, without logging the connection', () => {
+    const url = 'postgres://u:s3cret@localhost/db';
+    const pool = createNeonPool(url);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // pg hangs the client, connection settings and all, on the error it emits.
+    const err = Object.assign(new Error('Connection terminated unexpectedly'), {
+      client: { connectionString: url },
+    });
+    expect(() => pool.emit('error', err)).not.toThrow();
+    const logged = log.mock.calls.flat().map(String).join('\n');
+    expect(logged).toContain('Connection terminated unexpectedly');
+    expect(logged).not.toContain('s3cret');
+    expect(logged).not.toContain('postgres://');
+    expect(log.mock.calls.flat()).not.toContain(err);
+    log.mockRestore();
+    void pool.end().catch(() => undefined);
   });
 
   it('the Neon client supports transactions', () => {

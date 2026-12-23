@@ -75,6 +75,19 @@ describe('app update', () => {
     expect(update.ready()).toBe(true);
   });
 
+  it('listens once to a worker that is both installing and announced by updatefound', async () => {
+    const reg = new Registration();
+    reg.active = new Worker();
+    const worker = new Worker();
+    reg.installing = worker;
+    const { update } = await started(reg);
+    const offered = vi.fn();
+    update.subscribe(offered);
+    reg.dispatchEvent(new Event('updatefound'));
+    worker.become('installed');
+    expect(offered).toHaveBeenCalledTimes(1);
+  });
+
   it('only reloads when another tab has already activated the new version', async () => {
     const reg = new Registration();
     reg.active = new Worker();

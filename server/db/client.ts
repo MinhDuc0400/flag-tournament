@@ -1,6 +1,7 @@
 import { Pool, neonConfig } from '@neondatabase/serverless';
 import { drizzle as drizzleNeon } from 'drizzle-orm/neon-serverless';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import { describeError } from '../http/logging';
 import * as schema from './schema';
 
 /**
@@ -15,7 +16,11 @@ export function createNeonPool(url: string): Pool {
     neonConfig.webSocketConstructor ??=
       globalThis.WebSocket as unknown as typeof neonConfig.webSocketConstructor;
   }
-  return new Pool({ connectionString: url });
+  const pool = new Pool({ connectionString: url });
+  // Neon closes idle connections (scale to zero, a frozen function); unheard, 'error' ends the process.
+  // The error object carries the client and its connection string, so only its description is logged.
+  pool.on('error', (err: unknown) => console.error('database connection lost', describeError(err)));
+  return pool;
 }
 
 export function createNeonDb(url: string): Db {

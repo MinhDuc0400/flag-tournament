@@ -90,8 +90,10 @@ export function LiveMatch({ token, teams, live, rows, orphans }: LiveMatchProps)
   const screen = `${basis}|${overlay?.kind === 'qb' ? 'qb' : ''}|${who?.asks.length ?? 0}`;
   const guard = useTapGuard(screen);
 
-  /** One write at a time: a second tap while the first is being saved is dropped. */
-  /** `from` is the question or sheet that asked for the write; it closes once the write is done. */
+  /**
+   * One write at a time: a second tap while the first is being saved is dropped.
+   * `from` is the question or sheet that asked for the write; it closes once the write is done.
+   */
   const save = async (run: () => Promise<void>, askedAbout?: string, from = opened): Promise<void> => {
     if (busy.current) return;
     busy.current = true;

@@ -107,6 +107,44 @@ describe('standings', () => {
     expect(t.unresolved).toEqual([['A', 'B']]);
   });
 
+  it('breaks head to head a tie that only the configured standing points create', () => {
+    const results = [
+      r('A', 'B', 7, 6), // A beats B
+      r('C', 'A', 30, 0),
+      r('D', 'A', 20, 0),
+      r('B', 'C', 6, 6),
+      r('B', 'D', 6, 6),
+      r('C', 'D', 0, 0),
+    ];
+    // A has one win, B two draws: level on 2 points, and only B has the better difference
+    const t = standings(TEAMS, results, { win: 2, draw: 1, loss: 0 }, []);
+    expect(t.rows.map((row) => [row.teamId, row.pts, row.diff, row.rank])).toEqual([
+      ['C', 4, 30, 1],
+      ['D', 4, 20, 2],
+      ['A', 2, -49, 3],
+      ['B', 2, -1, 4],
+    ]);
+    expect(t.unresolved).toEqual([]);
+  });
+
+  it('applies a pick to a tied block inside a larger group level on points', () => {
+    const results = [
+      r('A', 'B', 0, 0),
+      r('A', 'C', 0, 0),
+      r('B', 'C', 0, 0),
+      r('A', 'D', 10, 0),
+      r('B', 'D', 5, 0),
+      r('C', 'D', 5, 0),
+    ];
+    // A, B and C are level on points; difference lifts A out and leaves B and C tied
+    expect(order(results).t.unresolved).toEqual([['B', 'C']]);
+    expect(order(results, [['C', 'B', 'A']]).t.unresolved).toEqual([['B', 'C']]);
+    const picked = order(results, [['C', 'B']]);
+    expect(picked.ids).toEqual(['A', 'C', 'B', 'D']);
+    expect(picked.ranks).toEqual([1, 2, 3, 4]);
+    expect(picked.t.unresolved).toEqual([]);
+  });
+
   it('honours the configured standing points', () => {
     const results = [r('A', 'B', 6, 0), r('C', 'D', 0, 0)];
     const pts = (win: number) =>

@@ -179,6 +179,14 @@ describe('periods, qb, timeouts', () => {
     expect(timeoutsLeft([used, half], cfg, 'home')).toBe(1);
   });
 
+  it('counts timeouts again from full in period 2', () => {
+    const two = { ...cfg, timeouts: 2 };
+    const first = mk('timeout', 'home', {});
+    const second = mk('timeout', 'home', {}, 2);
+    expect(timeoutsLeft([first, first, half], two, 'home')).toBe(2);
+    expect(timeoutsLeft([first, first, half, second], two, 'home')).toBe(1);
+  });
+
   it('alternates the side starting each period', () => {
     expect(nextPeriodSide(1, 'away')).toBe('away');
     expect(nextPeriodSide(2, 'away')).toBe('home');

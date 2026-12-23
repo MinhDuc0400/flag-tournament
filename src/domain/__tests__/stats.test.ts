@@ -42,6 +42,12 @@ describe('matchStats', () => {
     });
   });
 
+  it('TD from an unknown passer still credits the receiver with a catch TD', () => {
+    expect(stats(mk('td', { r: 'a', passer: null }))).toEqual({
+      a: line({ catchTd: 1, catches: 1 }),
+    });
+  });
+
   it('extra point credits the player who made it', () => {
     const s = matchStats([mk('xp', { points: 2, r: 'b' })]);
     expect(Object.fromEntries(s)).toEqual({ b: line({ xpPoints: 2 }) });
