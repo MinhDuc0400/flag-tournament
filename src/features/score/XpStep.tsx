@@ -5,6 +5,7 @@ import { t } from '@/i18n/vi';
 import { Button } from '@/ui/Button';
 import { PlayerGrid } from '@/ui/PlayerGrid';
 import { Segmented } from '@/ui/Segmented';
+import { useTapGuard } from '@/ui/useTapGuard';
 import { QuestionHeader } from './WhoStep';
 
 export interface XpStepProps {
@@ -19,6 +20,8 @@ export interface XpStepProps {
 /** The extra point after a TD. One point is preselected. */
 export function XpStep({ side, team, passer, onRunTd, onXp }: XpStepProps) {
   const [points, setPoints] = useState<1 | 2>(1);
+  // The choice appears where the scorer's cell was.
+  const guard = useTapGuard('xp');
   return (
     <>
       {/* The run button sits beside the question: a fifteen-player grid needs the height. */}
@@ -40,7 +43,7 @@ export function XpStep({ side, team, passer, onRunTd, onXp }: XpStepProps) {
             { value: 1, label: t.score.points(1) },
             { value: 2, label: t.score.points(2) },
           ]}
-          onChange={setPoints}
+          onChange={(value) => guard(() => setPoints(value))()}
         />
       </div>
       <PlayerGrid

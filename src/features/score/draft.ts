@@ -27,6 +27,51 @@ export function defaultDefender(type: EditableType, flags: StatFlags): string {
   return (type === 'catch' || type === 'run') && !flags.pull ? 'out' : '';
 }
 
+/** Plays made by the offense against the defense; their stored side is the offense. */
+const FROM_SCRIMMAGE: EditableType[] = [
+  'pull',
+  'td',
+  'int',
+  'sack',
+  'catch',
+  'incomplete',
+  'run',
+  'safety',
+  'dtd',
+];
+
+/**
+ * The stored side after a change of type. Between plays from scrimmage the offense stays the offense (so a
+ * sack turned safety scores for the sacker's team); otherwise the team shown on the form stays.
+ */
+export function sideFor(draft: Draft, type: EditableType): Side {
+  const scrimmage = FROM_SCRIMMAGE.includes(type) && FROM_SCRIMMAGE.includes(draft.type);
+  return scrimmage ? draft.side : storedSide(type, shownSide(draft));
+}
+
+/** Players belong to one team, so a change of team or type drops the ones that no longer fit. */
+export function changeOf(
+  draft: Draft,
+  type: EditableType,
+  side: Side,
+  flags: StatFlags,
+  qb: (side: Side) => string,
+): Draft {
+  const sameSide = side === draft.side;
+  // 'out' and 'none' mean something only to the type that offered them.
+  const named = draft.d !== '' && draft.d !== 'out' && draft.d !== 'none';
+  // Nobody threw a rushing TD; any other play it becomes needs the quarterback.
+  const stale = draft.passer === 'none' && type !== 'td';
+  return {
+    ...draft,
+    type,
+    side,
+    r: sameSide ? draft.r : '',
+    d: sameSide && (type === draft.type || named) ? draft.d : defaultDefender(type, flags),
+    passer: sameSide && !stale ? draft.passer : qb(side),
+  };
+}
+
 export type PlayerField = 'r' | 'd' | 'passer';
 
 /** Offered for this level, plus whatever the play already is. */
@@ -113,8 +158,12 @@ export function playerFields(draft: Draft, flags: StatFlags): PlayerChoice[] {
   }
 }
 
-/** The quarterback of `side` around the edited spot, as far as the plays tell. */
-export function guessQb(before: Play[], after: Play[], teams: Teams, side: Side): string {
+/** The quarterback of `side` around the edited spot, as far as `start` and the plays tell. */
+export function guessQb(before: Play[], after: Play[], teams: Teams, side: Side, start: Who): string {
+  // What the match itself says: the latest change before the spot, else who started.
+  const change = [...before].reverse().find((p) => p.type === 'qb' && p.side === side);
+  const current = change?.type === 'qb' ? change.r : start;
+  if (current) return current;
   const from = (p: Play): ID | null => {
     if (p.type === 'qb') return p.side === side ? p.r : null;
     const passer = 'passer' in p ? p.passer : null;
@@ -134,9 +183,10 @@ export function draftOf(
   before: Play[],
   flags: StatFlags,
   qb: (side: Side) => string,
+  first: Side | null,
 ): Draft {
   const type = typesFor(flags, 'td')[0]!;
-  const side = possession(before, null) ?? 'home';
+  const side = possession(before, first) ?? 'home';
   const blank: Draft = {
     type,
     side,

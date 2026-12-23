@@ -14,6 +14,7 @@ import { t } from '@/i18n/vi';
 import type { LocalPlay } from '@/score/db';
 import { editPlay, insertPlay, record, removePlay, setStatus } from '@/score/matchStore';
 import { Button } from '@/ui/Button';
+import { ErrorBanner } from '@/ui/ErrorBanner';
 import { Sheet } from '@/ui/Sheet';
 import { useTapGuard } from '@/ui/useTapGuard';
 import { periodName, SIDES, type Teams } from './labels';
@@ -73,6 +74,7 @@ export function Review({ token, stage, teams, live, rows, confirmed, readOnly }:
       teams={teams}
       periods={live.clock.periods}
       readOnly={readOnly}
+      live={live}
       onEdit={(id, play) => editPlay(token, id, play)}
       onRemove={(id) => removePlay(token, id)}
       onInsert={(afterId, play) => insertPlay(token, afterId, play)}
@@ -132,11 +134,7 @@ export function Review({ token, stage, teams, live, rows, confirmed, readOnly }:
 
       {!readOnly && (
         <div className="flex flex-col gap-2">
-          {failed && (
-            <p role="alert" className="rounded-md bg-[#b22a12] px-2 py-1 text-sm font-semibold text-white">
-              {t.score.writeError}
-            </p>
-          )}
+          {failed && <ErrorBanner>{t.score.writeError}</ErrorBanner>}
           {confirmable ? (
             <Button
               size="lg"

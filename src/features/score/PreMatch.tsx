@@ -8,6 +8,7 @@ import { t } from '@/i18n/vi';
 import { primeBeep } from '@/lib/beep';
 import { beginMatch } from '@/score/matchStore';
 import { Button } from '@/ui/Button';
+import { ErrorBanner } from '@/ui/ErrorBanner';
 import { Field } from '@/ui/Field';
 import { InAppNotice } from '@/ui/InAppNotice';
 import { Segmented } from '@/ui/Segmented';
@@ -262,11 +263,7 @@ export function PreMatch({ token, ctx }: { token: string; ctx: ScoreContext }) {
       </Button>
 
       <div className="sticky bottom-0 mt-auto flex flex-col gap-1 bg-white pb-[env(safe-area-inset-bottom)] pt-1">
-        {failed && (
-          <p role="alert" className="rounded-md bg-[#b22a12] px-2 py-1 text-sm font-semibold text-white">
-            {t.score.writeError}
-          </p>
-        )}
+        {failed && <ErrorBanner>{t.score.writeError}</ErrorBanner>}
         {missing && <p className="text-center text-sm font-semibold">{missing}</p>}
         <Button
           size="lg"

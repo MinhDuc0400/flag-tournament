@@ -1,6 +1,7 @@
 import type { ApiErrorCode } from '@/api/contract';
 import type { MatchStatus } from '@/domain/types';
 import { t } from '@/i18n/vi';
+import { ErrorBanner } from '@/ui/ErrorBanner';
 
 export interface SyncBadgeProps {
   unsent: number;
@@ -22,12 +23,9 @@ export function SyncBadge({ unsent, matchUnsent, status, problem }: SyncBadgePro
     <div className="shrink-0 px-1.5 pt-1">
       {refused ? (
         // One box, not two lines: the player grid below needs the height.
-        <p
-          role="alert"
-          className="rounded-md bg-[#b22a12] px-2 py-0.5 text-sm font-semibold leading-tight text-white"
-        >
+        <ErrorBanner className="leading-tight">
           {text.replace(/\.$/, '')}. {problem === 'tie' ? t.score.problemTie : t.score.problem}
-        </p>
+        </ErrorBanner>
       ) : (
         <p
           role="status"

@@ -1,12 +1,12 @@
 /** Every play of a match, editable. Props only, so the organizer's screen can use it on its own list. */
-import { useState } from 'react';
-import { scoreOf } from '@/domain/play';
-import type { ID, Play, PlayRow, StatFlags } from '@/domain/types';
+import { useRef, useState } from 'react';
+import { byOrd, scoreOf } from '@/domain/play';
+import type { ID, LiveState, Play, PlayRow, StatFlags } from '@/domain/types';
 import { t } from '@/i18n/vi';
 import { Button } from '@/ui/Button';
+import { ErrorBanner } from '@/ui/ErrorBanner';
 import { playText, type Teams } from './labels';
 import { PlayEditor } from './PlayEditor';
-import { byOrdRows } from './rows';
 
 export interface PlayLogProps {
   /** Rows of one match; deleted ones are left out. */
@@ -16,6 +16,8 @@ export interface PlayLogProps {
   /** Regular periods, to label overtime. */
   periods?: number;
   readOnly?: boolean;
+  /** Who started with the ball and at quarterback, for the defaults of a new play. */
+  live?: Pick<LiveState, 'first' | 'startQb'>;
   onEdit?: (id: ID, play: Play) => void | Promise<void>;
   onRemove?: (id: ID) => void | Promise<void>;
   /** After the row `afterId`, or first when null. */
@@ -33,16 +35,21 @@ export function PlayLog({
   teams,
   periods,
   readOnly,
+  live,
   onEdit,
   onRemove,
   onInsert,
 }: PlayLogProps) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [failed, setFailed] = useState(false);
-  const rows = byOrdRows(plays);
+  const rows = plays.filter((r) => !r.deleted).sort(byOrd);
+  const busy = useRef(false);
   const all = rows.map((r) => r.data);
 
   const apply = async (run: () => void | Promise<void> | undefined) => {
+    // A second submit while the first is being written would add the play twice.
+    if (busy.current) return;
+    busy.current = true;
     try {
       await run();
       setFailed(false);
@@ -50,13 +57,11 @@ export function PlayLog({
     } catch (err) {
       console.error('could not change the plays', err);
       setFailed(true);
+    } finally {
+      busy.current = false;
     }
   };
-  const error = failed && (
-    <p role="alert" className="mb-2 rounded-md bg-[#b22a12] px-2 py-1 text-sm font-semibold text-white">
-      {t.score.writeError}
-    </p>
-  );
+  const error = failed && <ErrorBanner className="mb-2">{t.score.writeError}</ErrorBanner>;
 
   if (editing) {
     const at =
@@ -100,6 +105,7 @@ export function PlayLog({
             before={all.slice(0, at + 1)}
             after={all.slice(at + 1)}
             flags={flags}
+            live={live}
             teams={teams}
             onCancel={() => setEditing(null)}
             onSave={(play) =>

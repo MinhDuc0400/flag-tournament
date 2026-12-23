@@ -67,6 +67,14 @@ describe('another device', () => {
     expect(server.writer).not.toBe('someone-else');
   });
 
+  it('names a move into overtime as such', async () => {
+    const half: Play = { type: 'period', side: 'away', period: 1 };
+    const server = makeServer({ plays: [half, { type: 'period', side: 'home', period: 2 }] });
+    server.writer = 'someone-else';
+    renderScore(server);
+    expect(await shows(s.overtime)).toBeInTheDocument();
+  });
+
   it('turns view only when taken over, listing what was not sent', async () => {
     const server = makeServer();
     renderScore(server);

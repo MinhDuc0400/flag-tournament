@@ -8,10 +8,19 @@ import type { Orphan } from '@/score/db';
 import { browserWriterId } from '@/score/matchStore';
 import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
+import { ErrorBanner } from '@/ui/ErrorBanner';
 import { playText, teamsOf, type Teams } from './labels';
 
 /** Plays this device recorded and can no longer send, to be read out to whoever scores now. */
-export function UnsentList({ plays, teams }: { plays: Orphan[]; teams: Teams | null }) {
+export function UnsentList({
+  plays,
+  teams,
+  periods,
+}: {
+  plays: Orphan[];
+  teams: Teams | null;
+  periods?: number;
+}) {
   if (plays.length === 0 || !teams) return null;
   return (
     <section className="rounded-[10px] bg-pick p-2">
@@ -19,7 +28,7 @@ export function UnsentList({ plays, teams }: { plays: Orphan[]; teams: Teams | n
       <ul className="mt-1 list-disc pl-5">
         {plays.map((play, i) => (
           <li key={play.key ?? `${play.id}-${i}`}>
-            {playText(play.data, teams)}
+            {playText(play.data, teams, periods)}
             {play.deleted && ` ${t.score.removed}`}
           </li>
         ))}
@@ -59,6 +68,7 @@ export function Takeover({ token, api, unsent, onTake }: TakeoverProps) {
   const seen = peek && peek !== 'failed' ? peek : null;
   const teams = seen ? teamsOf(seen.ctx) : null;
   const last = seen ? activePlays(seen.plays).at(-1) : undefined;
+  const periods = seen?.live?.clock.periods;
 
   const take = async () => {
     setAsking(false);
@@ -76,7 +86,9 @@ export function Takeover({ token, api, unsent, onTake }: TakeoverProps) {
             {seen.ctx.home?.name} – {seen.ctx.away?.name} · {seen.ctx.label}
           </p>
           <h2 className="mt-2 text-sm font-semibold">{t.score.lastReceived}</h2>
-          <p className="text-lg font-semibold">{last && teams ? playText(last, teams) : t.score.noPlayYet}</p>
+          <p className="text-lg font-semibold">
+            {last && teams ? playText(last, teams, periods) : t.score.noPlayYet}
+          </p>
           {seen.lastPushAt && (
             <p className="text-sm">
               {t.score.receivedAt(
@@ -87,12 +99,8 @@ export function Takeover({ token, api, unsent, onTake }: TakeoverProps) {
         </section>
       )}
       {peek === 'failed' && <p>{t.score.peekFailed}</p>}
-      <UnsentList plays={unsent} teams={teams} />
-      {failed && (
-        <p role="alert" className="font-semibold text-[#b22a12]">
-          {t.score.takeOverFailed}
-        </p>
-      )}
+      <UnsentList plays={unsent} teams={teams} periods={periods} />
+      {failed && <ErrorBanner>{t.score.takeOverFailed}</ErrorBanner>}
       <Button size="lg" variant="dark" disabled={busy} onClick={() => setAsking(true)}>
         {t.score.takeOver}
       </Button>

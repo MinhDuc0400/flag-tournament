@@ -4,6 +4,7 @@ import { t } from '@/i18n/vi';
 import { DEFAULT_CLOCK } from '@/domain/clock';
 import type { Play } from '@/domain/types';
 import { readMatch, record, undo } from '@/score/matchStore';
+import { db } from '@/score/db';
 import { beep } from '@/lib/beep';
 import {
   button,
@@ -139,6 +140,112 @@ describe('fast double taps', () => {
     await tap(change);
     fireEvent.click(change);
     await waitFor(async () => expect(await stored()).toHaveLength(3));
+  });
+});
+
+describe('full level plays', () => {
+  it('records a catch and who pulled the flag', async () => {
+    renderScore(makeServer({ level: 'full' }));
+    await tap(t.score.actions.catch);
+    await tap('#12 Khoa');
+    await tap('#4 Huy');
+    expect((await recorded(1))[0]).toEqual({
+      type: 'catch',
+      side: 'home',
+      period: 1,
+      r: 'h12',
+      d: 'a4',
+      passer: 'h7',
+    });
+  });
+
+  it('records a run that went out of bounds', async () => {
+    renderScore(makeServer({ level: 'full' }));
+    await tap(t.score.actions.run);
+    await tap('#88 Minh');
+    await tap(s.out);
+    expect((await recorded(1))[0]).toEqual({ type: 'run', side: 'home', period: 1, r: 'h88', d: 'out' });
+  });
+
+  it('records an incompletion with and without a breakup', async () => {
+    renderScore(makeServer({ level: 'full' }));
+    await tap(t.score.actions.incomplete);
+    await tap('#11 Đạt');
+    await recorded(1);
+    await tap(t.score.actions.incomplete);
+    await tap(s.nobody);
+    expect(await recorded(2)).toEqual([
+      { type: 'incomplete', side: 'home', period: 1, d: 'a11', passer: 'h7' },
+      { type: 'incomplete', side: 'home', period: 1, d: 'none', passer: 'h7' },
+    ]);
+  });
+});
+
+describe('guards on a live match', () => {
+  const td: Play = { type: 'td', side: 'home', period: 1, r: 'h12', passer: 'h7' };
+
+  it('does not let a double tap on the scorer pick 2 points', async () => {
+    renderScore(makeServer());
+    await tap(t.score.actions.td);
+    await tap('#12 Khoa');
+    // No pause: the second tap of a double tap, where the 1/2 choice has appeared.
+    fireEvent.click(await findButton(s.points(2)));
+    expect(button(s.points(1))).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('says the extra point is missing before moving to the next half', async () => {
+    renderScore(makeServer({ plays: [td] }));
+    await tap(s.more);
+    await tap(s.nextPeriod);
+    expect(await shows(s.nextPeriodXpAsk)).toBeInTheDocument();
+    expect(screen.queryByText(s.nextPeriodAsk)).toBeNull();
+  });
+
+  it('offers no change of ball while a question is open', async () => {
+    renderScore(makeServer());
+    const gone = () => expect(screen.queryByRole('button', { name: s.changeBall })).toBeNull();
+    await tap(t.score.actions.pull);
+    gone();
+    await tap(s.back);
+    await tap(t.score.actions.more);
+    await tap(new RegExp(`${s.changeQb}.*Cá Mập`));
+    gone();
+    await tap(s.back);
+    await tap(t.score.actions.more);
+    await tap(s.dtdFor('Sao Đỏ'));
+    await tap('#4 Huy');
+    expect(await shows(s.ask.fromInt)).toBeInTheDocument();
+    gone();
+  });
+
+  it('keeps the plays left from a hand-over within reach', async () => {
+    const server = makeServer();
+    renderScore(server);
+    await findButton(t.score.actions.pull);
+    expect(screen.queryByRole('button', { name: s.oldPlays(1) })).toBeNull();
+    await db.orphans.add({
+      token: 'tok',
+      id: 'lost',
+      ord: 1,
+      deleted: false,
+      data: pull,
+      rev: 1,
+      sentRev: 0,
+    });
+    await tap(s.oldPlays(1));
+    const sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByText(s.notSent)).toBeInTheDocument();
+    expect(within(sheet).getByText('#4 Huy pull flag')).toBeInTheDocument();
+  });
+
+  it('says so when a play could not be saved', async () => {
+    renderScore(makeServer());
+    await tap(t.score.actions.pull);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(db.plays, 'add').mockRejectedValue(new Error('disk full'));
+    await tap('#4 Huy');
+    expect(await screen.findByRole('alert')).toHaveTextContent(s.writeError);
+    expect(await stored()).toEqual([]);
   });
 });
 

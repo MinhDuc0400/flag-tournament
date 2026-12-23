@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/vi';
 import { activePlays, ordBetween, possession, scoreOf } from '@/domain/play';
 import { LEVELS } from '@/domain/statLevels';
-import type { Play, PlayRow, StatFlags } from '@/domain/types';
+import type { LiveState, Play, PlayRow, StatFlags } from '@/domain/types';
 import { PlayLog } from '../PlayLog';
 import {
   away,
@@ -34,14 +34,21 @@ const plays: Play[] = [
 
 let current: PlayRow[] = [];
 /** The in-memory list the organizer screen will use: no store behind it. */
-function Host({ readOnly = false, flags = LEVELS.full }: { readOnly?: boolean; flags?: StatFlags }) {
+interface HostProps {
+  readOnly?: boolean;
+  flags?: StatFlags;
+  initial?: Play[];
+  live?: Pick<LiveState, 'first' | 'startQb'>;
+}
+function Host({ readOnly = false, flags = LEVELS.full, initial = plays, live }: HostProps) {
   const [rows, setRows] = useState<PlayRow[]>(
-    plays.map((data, i) => ({ id: `p${i + 1}`, ord: i + 1, deleted: false, data })),
+    initial.map((data, i) => ({ id: `p${i + 1}`, ord: i + 1, deleted: false, data })),
   );
   current = rows;
   return (
     <PlayLog
       plays={rows}
+      live={live}
       flags={flags}
       teams={{ home, away }}
       readOnly={readOnly}
@@ -160,6 +167,81 @@ describe('play list', () => {
     choose(s.field.passer, 'a9');
     await tap(s.save);
     expect(data().at(-1)).toEqual({ type: 'td', side: 'away', period: 2, r: 'a9', passer: 'none' });
+  });
+
+  it('keeps the team on offense when a play becomes a safety or a defensive TD', async () => {
+    for (const type of ['safety', 'dtd']) {
+      render(<Host />);
+      await tap(await row(/TD: #12 Khoa/));
+      await tap(s.insertAfter);
+      choose(s.field.type, type);
+      // Cá Mập had the ball, so the points go to Sao Đỏ.
+      expect(screen.getByRole('button', { name: 'Sao Đỏ' })).toHaveAttribute('aria-pressed', 'true');
+      await tap(s.save);
+      expect(data()[1]).toMatchObject({ type, side: 'home' });
+      cleanup();
+    }
+  });
+
+  it('keeps the team and the defender when a sack becomes a safety', async () => {
+    render(<Host />);
+    await tap(s.insertFirst);
+    choose(s.field.type, 'sack');
+    choose(s.field.sackBy, 'a4');
+    await tap(s.save);
+    await tap(await row(/#4 Huy sack/));
+    choose(s.field.type, 'safety');
+    await tap(s.save);
+    expect(data()[0]).toEqual({ type: 'safety', side: 'home', period: 1, d: 'a4' });
+    expect(scoreOf(data()).away).toBe(2);
+  });
+
+  it('gives an extra point inserted after a defensive TD to the team that scored it', async () => {
+    render(
+      <Host initial={[{ type: 'dtd', side: 'home', period: 1, d: 'a4', fromInt: false, passer: 'h7' }]} />,
+    );
+    await tap(await row(/TD phòng thủ/));
+    await tap(s.insertAfter);
+    choose(s.field.type, 'xp');
+    await tap(s.save);
+    // Cá Mập was on offense, so Sao Đỏ scored and kicks.
+    expect(data()[1]).toMatchObject({ type: 'xp', side: 'away' });
+  });
+
+  it('names the current quarterback when a run TD becomes a pass play', async () => {
+    for (const type of ['int', 'catch']) {
+      render(
+        <Host
+          live={{ first: 'home', startQb: { home: 'h88', away: 'a9' } }}
+          initial={[{ type: 'td', side: 'home', period: 1, r: 'h12', passer: 'none' }]}
+        />,
+      );
+      await tap(await row(/TD: #12 Khoa/));
+      choose(s.field.type, type);
+      await tap(s.save);
+      expect(data()[0]).toMatchObject({ type, passer: 'h88' });
+      cleanup();
+    }
+  });
+
+  it('puts a play before the first row on the team that started with the ball', async () => {
+    render(<Host live={{ first: 'away', startQb: { home: 'h7', away: 'a9' } }} />);
+    await tap(s.insertFirst);
+    await tap(s.save);
+    expect(data()[0]).toMatchObject({ type: 'catch', side: 'away', passer: 'a9' });
+  });
+
+  it('inserts one play when saved twice while the first is being written', async () => {
+    let finish = () => {};
+    const onInsert = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    render(<PlayLog plays={[]} flags={LEVELS.full} teams={{ home, away }} onInsert={onInsert} />);
+    await tap(s.insertFirst);
+    const save = screen.getByRole('button', { name: s.save });
+    await tap(save);
+    await tap(save);
+    expect(onInsert).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(screen.getByRole('button', { name: s.insertFirst })).toBeInTheDocument();
   });
 
   it('offers nothing to change when read only', async () => {

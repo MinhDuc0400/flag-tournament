@@ -161,6 +161,8 @@ export const t = {
     playList: 'Danh sách play',
     nextPeriod: 'Sang hiệp sau',
     nextPeriodAsk: 'Kết thúc hiệp này? Đồng hồ sẽ về đủ phút.',
+    nextPeriodXpAsk: 'Chưa ghi extra point của TD vừa rồi. Vẫn kết thúc hiệp này? Đồng hồ sẽ về đủ phút.',
+    oldPlays: (n: number) => `Play cũ (${n})`,
     endMatch: 'Kết thúc trận',
     endMatchAsk: 'Kết thúc trận và xem tổng kết?',
     confirm: 'Đồng ý',

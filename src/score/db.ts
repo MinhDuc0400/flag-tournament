@@ -3,7 +3,7 @@ import Dexie, { type Table } from 'dexie';
 import { nanoid } from 'nanoid';
 import { ApiError, NetworkError, type ScoreApi } from '@/api/client';
 import type { ApiErrorCode, PushBody, ScoreContext, ScoreSnapshot } from '@/api/contract';
-import { activePlays } from '@/domain/play';
+import { activePlays, byOrd } from '@/domain/play';
 import type { ClockState, ID, LiveState, MatchStatus, PlayRow } from '@/domain/types';
 
 /** A push that has had no clear answer. It is resent exactly as it is until it gets one. */
@@ -74,9 +74,6 @@ export class ScoreDb extends Dexie {
 export const db = new ScoreDb();
 
 export const isUnsent = (row: { rev: number; sentRev: number }): boolean => row.rev > row.sentRev;
-
-export const byOrd = (a: PlayRow, b: PlayRow): number =>
-  a.ord - b.ord || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 export async function rowsOf<T extends LocalPlay, K>(table: Table<T, K>, token: string): Promise<T[]> {
   return (await table.where('token').equals(token).toArray()).sort(byOrd);

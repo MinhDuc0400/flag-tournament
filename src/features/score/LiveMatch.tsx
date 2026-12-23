@@ -17,7 +17,7 @@ import type { ID, LiveState, Play, Side } from '@/domain/types';
 import { t } from '@/i18n/vi';
 import { primeBeep } from '@/lib/beep';
 import { keepAwake } from '@/lib/wakeLock';
-import type { LocalPlay } from '@/score/db';
+import type { LocalPlay, Orphan } from '@/score/db';
 import {
   editPlay,
   insertPlay,
@@ -30,6 +30,7 @@ import {
 } from '@/score/matchStore';
 import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
+import { ErrorBanner } from '@/ui/ErrorBanner';
 import { Sheet } from '@/ui/Sheet';
 import { useTapGuard } from '@/ui/useTapGuard';
 import { HomeStep } from './HomeStep';
@@ -38,6 +39,7 @@ import { AdjustSheet, MoreSheet, TimeSheet, type MoreChoice } from './MoreSheet'
 import { PlayLog } from './PlayLog';
 import { ScoreHeader } from './ScoreHeader';
 import { QuestionHeader, questionText, WhoStep } from './WhoStep';
+import { UnsentList } from './Takeover';
 import { XpStep } from './XpStep';
 
 /** Changes whenever the recorded plays do, from this tab or another. */
@@ -47,7 +49,7 @@ const signature = (rows: LocalPlay[]): string => rows.map((r) => `${r.id}:${r.re
 type Overlay = { basis: string } & (
   | { kind: 'who'; asks: Ask[] }
   | { kind: 'qb'; side: Side }
-  | { kind: 'more' | 'adjust' | 'time' | 'log' | 'half' | 'end' }
+  | { kind: 'more' | 'adjust' | 'time' | 'log' | 'orphans' | 'half' | 'end' }
 );
 
 const lastBallRow = (rows: LocalPlay[]): LocalPlay | undefined =>
@@ -58,9 +60,11 @@ export interface LiveMatchProps {
   teams: Teams;
   live: LiveState;
   rows: LocalPlay[];
+  /** Plays set aside at a hand-over, still to be entered again. */
+  orphans: Orphan[];
 }
 
-export function LiveMatch({ token, teams, live, rows }: LiveMatchProps) {
+export function LiveMatch({ token, teams, live, rows, orphans }: LiveMatchProps) {
   const plays = activePlays(rows);
   const basis = signature(rows);
   const [opened, setOverlay] = useState<Overlay | null>(null);
@@ -117,7 +121,8 @@ export function LiveMatch({ token, teams, live, rows }: LiveMatchProps) {
   };
   const open = (action: Exclude<Action, 'more'> | 'safety' | 'dtd', side: Side) =>
     follow(begin(action, { flags, offense: side, period, qb }), []);
-  const show = (kind: 'more' | 'adjust' | 'time' | 'log' | 'half' | 'end') => setOverlay({ kind, basis });
+  const show = (kind: 'more' | 'adjust' | 'time' | 'log' | 'orphans' | 'half' | 'end') =>
+    setOverlay({ kind, basis });
   const close = () => setOverlay(null);
   const back = () => setOverlay(who && who.asks.length > 1 ? { ...who, asks: who.asks.slice(0, -1) } : null);
 
@@ -227,11 +232,7 @@ export function LiveMatch({ token, teams, live, rows }: LiveMatchProps) {
         period={period}
         onToggle={toggleClock}
       />
-      {failed && (
-        <p role="alert" className="mx-1.5 rounded-md bg-[#b22a12] px-2 py-1 text-sm font-semibold text-white">
-          {t.score.writeError}
-        </p>
-      )}
+      {failed && <ErrorBanner className="mx-1.5">{t.score.writeError}</ErrorBanner>}
       <main onClickCapture={primeBeep} className="flex min-h-0 flex-1 flex-col gap-1.5 px-1.5 pb-1.5">
         {body}
       </main>
@@ -243,7 +244,7 @@ export function LiveMatch({ token, teams, live, rows }: LiveMatchProps) {
           <Button disabled={!lastPlay} onClick={guard(() => void save(() => undo(token)))}>
             {t.score.undo}
           </Button>
-          {!points && !xpSide && (
+          {!points && !xpSide && !who && overlay?.kind !== 'qb' && (
             <Button onClick={guard(() => add({ type: 'possession', side: other(offense), period }))}>
               {t.score.changeBall}
             </Button>
@@ -251,6 +252,12 @@ export function LiveMatch({ token, teams, live, rows }: LiveMatchProps) {
           {/* Elsewhere "Khác" is one of the main buttons; a timeout can be called before an extra point. */}
           {xpSide && !who && overlay?.kind !== 'qb' && (
             <Button onClick={guard(() => show('more'))}>{t.score.more}</Button>
+          )}
+          {/* In the footer so that it costs the grid above no height. */}
+          {orphans.length > 0 && (
+            <Button variant="pick" onClick={() => show('orphans')}>
+              {t.score.oldPlays(orphans.length)}
+            </Button>
           )}
         </div>
       </footer>
@@ -277,7 +284,7 @@ export function LiveMatch({ token, teams, live, rows }: LiveMatchProps) {
       {overlay?.kind === 'half' && (
         <ConfirmSheet
           title={t.score.nextPeriod}
-          question={t.score.nextPeriodAsk}
+          question={xpSide ? t.score.nextPeriodXpAsk : t.score.nextPeriodAsk}
           onClose={close}
           onConfirm={() => add({ type: 'period', side: nextPeriodSide(period + 1, live.first), period })}
         />
@@ -295,6 +302,11 @@ export function LiveMatch({ token, teams, live, rows }: LiveMatchProps) {
           }
         />
       )}
+      {opened?.kind === 'orphans' && (
+        <Sheet open title={t.score.oldPlays(orphans.length)} onClose={close}>
+          <UnsentList plays={orphans} teams={teams} periods={live.clock.periods} />
+        </Sheet>
+      )}
       {/* The list stays open while it changes the plays, so it does not die with them. */}
       {opened?.kind === 'log' && (
         <Sheet open title={t.score.playList} onClose={close}>
@@ -303,6 +315,7 @@ export function LiveMatch({ token, teams, live, rows }: LiveMatchProps) {
             flags={flags}
             teams={teams}
             periods={live.clock.periods}
+            live={live}
             onEdit={(id, play) => editPlay(token, id, play)}
             onRemove={(id) => removePlay(token, id)}
             onInsert={(afterId, play) => insertPlay(token, afterId, play)}

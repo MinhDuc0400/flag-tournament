@@ -2,10 +2,14 @@ import type { ClockConfig, LiveState, Play, PlayRow, Side, Stage, Who } from './
 
 export const other = (s: Side): Side => (s === 'home' ? 'away' : 'home');
 
+/** Match order: by `ord`, ties by id. */
+export const byOrd = (a: PlayRow, b: PlayRow): number =>
+  a.ord - b.ord || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
 export function activePlays(rows: PlayRow[]): Play[] {
   return rows
     .filter((row) => !row.deleted)
-    .sort((a, b) => a.ord - b.ord || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .sort(byOrd)
     .map((row) => row.data);
 }
 

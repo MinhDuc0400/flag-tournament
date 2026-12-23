@@ -1,18 +1,20 @@
 /** Form for one play: an existing one, or a missed one to insert. */
 import { useState, type FormEvent, type SelectHTMLAttributes } from 'react';
-import type { Play, StatFlags } from '@/domain/types';
+import { pendingXp } from '@/domain/play';
+import type { LiveState, Play, StatFlags } from '@/domain/types';
 import { t } from '@/i18n/vi';
 import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { Field } from '@/ui/Field';
 import { Segmented } from '@/ui/Segmented';
 import {
-  defaultDefender,
+  changeOf,
   draftOf,
   guessQb,
   playerFields,
   playOf,
   shownSide,
+  sideFor,
   storedSide,
   teamRole,
   typesFor,
@@ -30,6 +32,7 @@ export interface PlayEditorProps {
   after: Play[];
   flags: StatFlags;
   teams: Teams;
+  live?: Pick<LiveState, 'first' | 'startQb'>;
   onSave: (play: Play) => void;
   onCancel: () => void;
   onRemove?: () => void;
@@ -50,23 +53,22 @@ function Select({ label, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { 
 }
 
 export function PlayEditor(props: PlayEditorProps) {
-  const { play, period, before, after, flags, teams, onSave, onCancel, onRemove, onInsertAfter } = props;
-  const qb = (side: 'home' | 'away') => guessQb(before, after, teams, side);
-  const [draft, setDraft] = useState<Draft>(() => draftOf(play, before, flags, qb));
+  const { play, period, before, after, flags, teams, live, onSave, onCancel, onRemove, onInsertAfter } =
+    props;
+  // The plays before the one being edited, not counting it.
+  const prior = play ? before.slice(0, -1) : before;
+  const qb = (side: 'home' | 'away') => guessQb(before, after, teams, side, live?.startQb[side] ?? null);
+  const [draft, setDraft] = useState<Draft>(() => draftOf(play, before, flags, qb, live?.first ?? null));
   const [removing, setRemoving] = useState(false);
   const result = playOf(draft, period);
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
 
-  /** Players belong to one team, so a change of team or type drops the ones that no longer fit. */
-  const move = (type: EditableType, side: Draft['side']) => {
-    const sameSide = side === draft.side;
-    set({
-      type,
-      side,
-      r: sameSide ? draft.r : '',
-      d: sameSide && type === draft.type ? draft.d : defaultDefender(type, flags),
-      passer: sameSide ? draft.passer : qb(side),
-    });
+  const move = (type: EditableType, side: Draft['side']) =>
+    setDraft((d) => changeOf(d, type, side, flags, qb));
+  const changeType = (type: EditableType) => {
+    // An extra point belongs to whoever is owed one, whatever the form showed before.
+    const owed = type === 'xp' ? pendingXp(prior) : null;
+    move(type, owed ?? sideFor(draft, type));
   };
 
   const submit = (e: FormEvent) => {
@@ -79,10 +81,7 @@ export function PlayEditor(props: PlayEditorProps) {
       <Select
         label={t.score.field.type}
         value={draft.type}
-        onChange={(e) => {
-          const type = e.target.value as EditableType;
-          move(type, storedSide(type, shownSide(draft)));
-        }}
+        onChange={(e) => changeType(e.target.value as EditableType)}
       >
         {typesFor(flags, draft.type).map((type) => (
           <option key={type} value={type}>

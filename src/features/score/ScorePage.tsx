@@ -151,7 +151,7 @@ function Stored({
               <Button onClick={() => void open(false)}>{t.score.retry}</Button>
             </>
           )}
-          <UnsentList plays={left} teams={teams} />
+          <UnsentList plays={left} teams={teams} periods={live?.clock.periods} />
         </div>
         {summary(true)}
       </Shell>
@@ -166,7 +166,7 @@ function Stored({
     return (
       <Shell fixed>
         {badge}
-        <LiveMatch token={token} teams={teams} live={live} rows={plays} />
+        <LiveMatch token={token} teams={teams} live={live} rows={plays} orphans={orphans} />
       </Shell>
     );
   }
@@ -176,7 +176,7 @@ function Stored({
       {badge}
       {orphans.length > 0 && (
         <div className="p-2">
-          <UnsentList plays={orphans} teams={teams} />
+          <UnsentList plays={orphans} teams={teams} periods={live?.clock.periods} />
         </div>
       )}
       {status === 'scheduled' ? <PreMatch token={token} ctx={ctx} /> : summary(status === 'final')}
