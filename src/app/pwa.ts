@@ -32,12 +32,14 @@ export function createAppUpdate(): AppUpdate {
   const watch = (registration: ServiceWorkerRegistration): void => {
     // With no active worker this is the first install, not an update.
     if (registration.waiting && registration.active) offer(registration.waiting);
-    registration.addEventListener('updatefound', () => {
-      const next = registration.installing;
+    const follow = (next: ServiceWorker | null): void => {
       next?.addEventListener('statechange', () => {
         if (next.state === 'installed' && registration.active) offer(next);
       });
-    });
+    };
+    // The browser may have started installing before `register` resolved: `updatefound` is gone by then.
+    follow(registration.installing);
+    registration.addEventListener('updatefound', () => follow(registration.installing));
   };
 
   return {

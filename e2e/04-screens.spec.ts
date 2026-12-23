@@ -130,8 +130,25 @@ test('scoring screens, full stats', async ({ browser }) => {
   await tap(button(page, 'Không ai phá'));
 
   await heading(page, 'Play vừa rồi ra sao?');
+  await tap(button(page, 'Chạy'));
+  await heading(page, 'Ai chạy?');
+  await check(page, 'who ran');
+  await tap(anyPlayer(page, 1));
+  await heading(page, 'Ai pull flag?');
+  await check(page, 'who stopped the run, or out of bounds');
+  await tap(button(page, 'Ra biên'));
+
+  await heading(page, 'Play vừa rồi ra sao?');
+  await tap(button(page, 'Khác'));
+  await tap(page.getByRole('button', { name: /^Safety / }).first());
+  await heading(page, 'Ai ghi safety?');
+  await check(page, 'safety');
+  await tap(anyPlayer(page));
+
+  await heading(page, 'Play vừa rồi ra sao?');
   await tap(button(page, 'TD'));
   await heading(page, 'Ai ghi TD?');
+  await check(page, 'who scored');
   await tap(anyPlayer(page, 2));
   await heading(page, 'Ai ghi extra point?');
   await expect(button(page, 'TD chạy, #1 không ném')).toBeVisible();
@@ -218,6 +235,14 @@ test('scoring screens, basic and points only, and a taken match', async ({ brows
     await tap(anyPlayer(page));
     await heading(page, 'Play vừa rồi ra sao?');
   }
+  await tap(button(page, 'TD'));
+  await heading(page, 'Ai ghi TD?');
+  await check(page, 'basic: who scored');
+  await tap(anyPlayer(page, 1));
+  await heading(page, 'Ai ghi extra point?');
+  await check(page, 'basic: extra point');
+  await tap(anyPlayer(page));
+  await heading(page, 'Play vừa rồi ra sao?');
   await expect(allSent(page)).toBeVisible();
   const other = await openAs(browser, 'referee');
   await other.page.goto(`/g/${tokenOf(bundle, 'rr1')}`);

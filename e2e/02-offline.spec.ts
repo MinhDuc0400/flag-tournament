@@ -17,6 +17,7 @@ import {
 } from './helpers';
 
 const [SHARKS, REDS] = TEAMS as [string, string];
+const AWAY_S = 60;
 
 /** Seconds left on the match clock. */
 async function secondsLeft(page: Page): Promise<number> {
@@ -38,6 +39,8 @@ test('records offline, survives a reload, and sends everything later', async ({ 
   const bundle = await createTournament(organizer.page);
   const referee = await openAs(browser, 'referee');
   const { page, context } = referee;
+  // The page's time runs as usual until the test moves it on.
+  await page.clock.install();
 
   await startMatch(page, tokenOf(bundle, 'rr1'), SHARKS);
   // One visit is all the phone gets before the network goes.
@@ -57,16 +60,25 @@ test('records offline, survives a reload, and sends everything later', async ({ 
 
   await test.step('reload without a network', async () => {
     const before = { left: await secondsLeft(page), at: Date.now() };
+    // A minute passes between the last look at the clock and the reloaded page's first.
+    await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + AWAY_S * 1000);
     const reloaded = await page.reload();
     expect(reloaded?.fromServiceWorker()).toBe(true);
     await expect(homeScreen(page)).toBeVisible();
-    // The API is never answered by the service worker.
-    await expect(page.evaluate(() => fetch('/api/me').then((r) => r.status))).rejects.toThrow();
-    // The clock ran on while the page was away: it has lost exactly the time that passed.
-    await expect.poll(() => secondsLeft(page)).toBeLessThan(before.left);
+    // The clock ran on while the page was away: it has lost the minute, and the reload itself.
+    await expect.poll(() => secondsLeft(page)).toBeLessThanOrEqual(before.left - AWAY_S);
     const lost = before.left - (await secondsLeft(page));
-    const passed = (Date.now() - before.at) / 1000;
-    expect(Math.abs(lost - passed)).toBeLessThanOrEqual(2);
+    expect(lost).toBeLessThanOrEqual(AWAY_S + (Date.now() - before.at) / 1000 + 2);
+  });
+
+  await test.step('the service worker answers pages, never the API', async () => {
+    const probe = await context.newPage();
+    // Offline, a page address still opens from the service worker...
+    const shell = await probe.goto('/t/anything');
+    expect(shell?.fromServiceWorker()).toBe(true);
+    // ...and an API address goes to the network, which is not there.
+    await expect(probe.goto('/api/me')).rejects.toThrow();
+    await probe.close();
   });
 
   await expect(page.getByRole('button', { name: new RegExp(`^${SHARKS}: 7 điểm`) })).toBeVisible();

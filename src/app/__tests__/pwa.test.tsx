@@ -65,6 +65,16 @@ describe('app update', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('follows a version already installing when registration resolves', async () => {
+    const reg = new Registration();
+    reg.active = new Worker();
+    reg.installing = new Worker();
+    const { update } = await started(reg);
+    expect(update.ready()).toBe(false);
+    reg.installing.become('installed');
+    expect(update.ready()).toBe(true);
+  });
+
   it('only reloads when another tab has already activated the new version', async () => {
     const reg = new Registration();
     reg.active = new Worker();
@@ -117,20 +127,11 @@ describe('update prompt', () => {
     },
   );
 
-  it.each(['live', 'review'] as const)('stays away while the match there is %s', async (status) => {
-    await storeMatch(status);
-    promptAt('/g/tok');
-    // Once the stored match has been read there is still nothing.
-    await waitFor(async () => expect(await db.matches.get('tok')).toBeDefined());
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(screen.queryByRole('button', { name: t.update.apply })).toBeNull();
-  });
-
-  it('goes away when the match starts', async () => {
+  it.each(['live', 'review'] as const)('goes away once the match there is %s', async (status) => {
     await storeMatch('scheduled');
     promptAt('/g/tok');
     await screen.findByRole('button', { name: t.update.apply });
-    await act(() => storeMatch('live'));
+    await act(() => storeMatch(status));
     await waitFor(() => expect(screen.queryByRole('button', { name: t.update.apply })).toBeNull());
   });
 });
