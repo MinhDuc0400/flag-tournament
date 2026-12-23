@@ -1,4 +1,17 @@
-import { boolean, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
+import type { Setup } from '../../src/domain/setup';
+import type { SlotRef } from '../../src/domain/schedule';
+import type { ClockConfig, ID, LiveState, MatchStatus, Play, Stage, StatFlags } from '../../src/domain/types';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -52,3 +65,127 @@ export const verification = pgTable('verification', {
   createdAt: ts('created_at').notNull().defaultNow(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });
+
+// Tournament data. Every write under a tournament bumps `tournaments.rev` (see `touch`).
+
+/** `Setup` without the parts that have their own tables. */
+export type TournamentConfig = Omit<Setup, 'teams' | 'referees'> & { sport: 'flag-5v5' };
+
+export const people = pgTable(
+  'people',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+  },
+  (t) => [index('people_owner_idx').on(t.ownerId)],
+);
+
+export const tournaments = pgTable(
+  'tournaments',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    config: jsonb('config').$type<TournamentConfig>().notNull(),
+    viewSlug: text('view_slug').notNull().unique(),
+    picks: jsonb('picks').$type<ID[][]>().notNull().default([]),
+    rev: integer('rev').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('tournaments_owner_idx').on(t.ownerId)],
+);
+
+const tournamentId = () =>
+  text('tournament_id')
+    .notNull()
+    .references(() => tournaments.id, { onDelete: 'cascade' });
+
+export const teams = pgTable(
+  'teams',
+  {
+    id: text('id').primaryKey(),
+    tournamentId: tournamentId(),
+    seed: integer('seed').notNull(),
+    name: text('name').notNull(),
+    color: text('color').notNull(),
+  },
+  (t) => [index('teams_tournament_idx').on(t.tournamentId)],
+);
+
+export const roster = pgTable(
+  'roster',
+  {
+    id: text('id').primaryKey(),
+    teamId: text('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'cascade' }),
+    /** Null until the player has a name. */
+    personId: text('person_id').references(() => people.id),
+    name: text('name').notNull(),
+    jersey: text('jersey').notNull(),
+    isQb: boolean('is_qb').notNull(),
+    pos: integer('pos').notNull(),
+  },
+  (t) => [index('roster_team_idx').on(t.teamId)],
+);
+
+export const referees = pgTable(
+  'referees',
+  {
+    id: text('id').primaryKey(),
+    tournamentId: tournamentId(),
+    name: text('name').notNull(),
+    pos: integer('pos').notNull(),
+  },
+  (t) => [index('referees_tournament_idx').on(t.tournamentId)],
+);
+
+export const matches = pgTable(
+  'matches',
+  {
+    id: text('id').primaryKey(),
+    tournamentId: tournamentId(),
+    key: text('key').notNull(),
+    stage: text('stage').$type<Stage>().notNull(),
+    round: integer('round').notNull(),
+    field: integer('field').$type<1 | 2>().notNull(),
+    ord: integer('ord').notNull(),
+    startTime: text('start_time').notNull(),
+    home: jsonb('home').$type<SlotRef>().notNull(),
+    away: jsonb('away').$type<SlotRef>().notNull(),
+    // Team and referee ids are cleared by hand when the setup drops them.
+    homeId: text('home_id'),
+    awayId: text('away_id'),
+    refMainId: text('ref_main_id'),
+    refSideId: text('ref_side_id'),
+    status: text('status').$type<MatchStatus>().notNull().default('scheduled'),
+    statsOverride: jsonb('stats_override').$type<StatFlags>(),
+    clockOverride: jsonb('clock_override').$type<ClockConfig>(),
+    live: jsonb('live').$type<LiveState>(),
+    manual: jsonb('manual').$type<{ home: number; away: number }>(),
+    scorerToken: text('scorer_token').notNull().unique(),
+    writerId: text('writer_id'),
+    lastPushId: text('last_push_id'),
+    lastPushAt: ts('last_push_at'),
+  },
+  (t) => [index('matches_tournament_idx').on(t.tournamentId)],
+);
+
+export const plays = pgTable(
+  'plays',
+  {
+    id: text('id').notNull(),
+    matchId: text('match_id')
+      .notNull()
+      .references(() => matches.id, { onDelete: 'cascade' }),
+    ord: doublePrecision('ord').notNull(),
+    deleted: boolean('deleted').notNull().default(false),
+    data: jsonb('data').$type<Play>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.matchId, t.id] })],
+);

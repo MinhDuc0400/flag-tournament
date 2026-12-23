@@ -28,7 +28,11 @@ const STATUS: Record<ApiErrorCode, number> = {
   invalid: 422,
 };
 
-export function errorResponse(code: ApiErrorCode, message?: string): Response {
-  const body: ApiError = message ? { error: code, message } : { error: code };
+export function errorResponse(code: ApiErrorCode, message?: string, details?: unknown): Response {
+  const body: ApiError = {
+    error: code,
+    ...(message && { message }),
+    ...(details !== undefined && { details }),
+  };
   return json(body, STATUS[code]);
 }

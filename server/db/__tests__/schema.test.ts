@@ -4,13 +4,25 @@ import { createTestDb } from '../../test/testDb';
 import { createNeonDb, rowsOf } from '../client';
 
 describe('server db', () => {
-  it('migrations create the four Better Auth tables on PGlite', async () => {
+  it('migrations create the auth and tournament tables on PGlite', async () => {
     const db = await createTestDb();
     const res = await db.execute(
       sql`select table_name from information_schema.tables where table_schema = 'public'`,
     );
     const names = rowsOf<{ table_name: string }>(res).map((r) => r.table_name);
-    expect(names.sort()).toEqual(['account', 'session', 'user', 'verification']);
+    expect(names.sort()).toEqual([
+      'account',
+      'matches',
+      'people',
+      'plays',
+      'referees',
+      'roster',
+      'session',
+      'teams',
+      'tournaments',
+      'user',
+      'verification',
+    ]);
   });
 
   it('the Neon client supports transactions', () => {

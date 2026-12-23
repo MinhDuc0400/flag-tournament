@@ -9,6 +9,12 @@ export const t = {
   common: {
     close: 'Đóng',
   },
+  match: {
+    label: (round: number, field: number) => `Lượt ${round} Sân ${field}`,
+    semi: 'Bán kết',
+    third: 'Tranh hạng 3',
+    final: 'Chung kết',
+  },
   play: {
     unknown: 'chưa rõ ai',
     outOfBounds: 'ra biên',

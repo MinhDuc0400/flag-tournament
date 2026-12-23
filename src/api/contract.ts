@@ -1,5 +1,11 @@
 /** API contract shared by server and client. */
 import { z } from 'zod';
+import type { Bundle, MatchView } from '@/domain/bundle';
+import type { SlotRef } from '@/domain/schedule';
+import type { Setup } from '@/domain/setup';
+import type { ClockConfig, ID, LiveState, Play, PlayRow, StatFlags } from '@/domain/types';
+
+export type { Bundle, MatchView };
 
 export const SessionUserSchema = z.object({
   id: z.string(),
@@ -30,5 +36,230 @@ export const ApiErrorCodeSchema = z.enum([
 ]);
 export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
 
-export const ApiErrorSchema = z.object({ error: ApiErrorCodeSchema, message: z.string().optional() });
+export const ApiErrorSchema = z.object({
+  error: ApiErrorCodeSchema,
+  message: z.string().optional(),
+  /** `locked`: the locked keys; `invalid` from makeSchedule: `SetupIssue[]`. */
+  details: z.unknown().optional(),
+});
 export type ApiError = z.infer<typeof ApiErrorSchema>;
+
+// Tournament shapes. Text and list sizes are bounded; whether a setup is complete is `validateSetup`'s job.
+
+/** Postgres cannot store U+0000. */
+const text = (max: number, min = 0) =>
+  z
+    .string()
+    .min(min)
+    .max(max)
+    .refine((v) => !v.includes('\u0000'), 'NUL is not allowed');
+const IdSchema = text(64, 1);
+const int = (min: number, max: number) => z.number().int().min(min).max(max);
+const weight = z.number().finite().min(-1000).max(1000);
+
+const MAX_TEAMS = 4;
+const MAX_PLAYERS = 30;
+const MAX_REFEREES = 50;
+
+export const StatFlagsSchema: z.ZodType<StatFlags> = z
+  .object({
+    pull: z.boolean(),
+    int: z.boolean(),
+    sack: z.boolean(),
+    offense: z.boolean(),
+    pbu: z.boolean(),
+  })
+  .strict();
+
+export const ClockConfigSchema: z.ZodType<ClockConfig> = z
+  .object({
+    periods: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+    periodMin: int(0, 1000),
+    breakMin: int(0, 1000),
+    mode: z.enum(['running', 'stopLate', 'stopEvery']),
+    lateMin: int(0, 1000),
+    timeouts: int(0, 100),
+  })
+  .strict();
+
+export const SetupSchema: z.ZodType<Setup> = z
+  .object({
+    name: text(80),
+    date: text(10),
+    format: z.enum(['rr', 'rrFinal', 'semiFinal']),
+    thirdPlace: z.boolean(),
+    fields: z.union([z.literal(1), z.literal(2)]),
+    startTime: text(5),
+    slotMin: int(0, 1000),
+    clock: ClockConfigSchema,
+    refsPerMatch: z.union([z.literal(1), z.literal(2)]),
+    stats: StatFlagsSchema,
+    standingPoints: z.object({ win: int(-100, 100), draw: int(-100, 100), loss: int(-100, 100) }).strict(),
+    mvp: z
+      .object({
+        passTd: weight,
+        td: weight,
+        point: weight,
+        int: weight,
+        sack: weight,
+        pull: weight,
+        pbu: weight,
+      })
+      .strict(),
+    teams: z
+      .array(
+        z
+          .object({
+            id: IdSchema,
+            name: text(80),
+            color: text(16),
+            players: z
+              .array(
+                z
+                  .object({
+                    id: IdSchema,
+                    personId: IdSchema.nullable(),
+                    name: text(80),
+                    jersey: text(8),
+                    isQb: z.boolean(),
+                  })
+                  .strict(),
+              )
+              .max(MAX_PLAYERS),
+          })
+          .strict(),
+      )
+      .max(MAX_TEAMS),
+    referees: z.array(z.object({ id: IdSchema, name: text(80) }).strict()).max(MAX_REFEREES),
+  })
+  .strict();
+
+const SideSchema = z.enum(['home', 'away']);
+const WhoSchema = IdSchema.nullable();
+const base = { side: SideSchema, period: int(1, 100) };
+const play = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
+  z.object({ ...base, type: z.literal(type), ...shape }).strict();
+
+export const PlaySchema: z.ZodType<Play> = z.discriminatedUnion('type', [
+  play('pull', { d: WhoSchema }),
+  play('td', { r: WhoSchema, passer: WhoSchema }),
+  play('xp', { points: z.union([z.literal(0), z.literal(1), z.literal(2)]), r: WhoSchema }),
+  play('int', { d: WhoSchema, passer: WhoSchema }),
+  play('sack', { d: WhoSchema }),
+  play('catch', { r: WhoSchema, d: WhoSchema, passer: WhoSchema }),
+  play('incomplete', { d: WhoSchema, passer: WhoSchema }),
+  play('run', { r: WhoSchema, d: WhoSchema }),
+  play('safety', { d: WhoSchema }),
+  play('dtd', { d: WhoSchema, fromInt: z.boolean(), passer: WhoSchema }),
+  play('adjust', { delta: int(-1000, 1000), reason: text(200) }),
+  play('possession', {}),
+  play('timeout', {}),
+  play('qb', { r: IdSchema }),
+  play('period', {}),
+]);
+
+export const PlayRowSchema: z.ZodType<PlayRow> = z
+  .object({ id: IdSchema, ord: z.number().finite(), deleted: z.boolean(), data: PlaySchema })
+  .strict();
+
+export const LiveStateSchema: z.ZodType<LiveState> = z
+  .object({
+    first: SideSchema.nullable(),
+    startQb: z.object({ home: WhoSchema, away: WhoSchema }).strict(),
+    stats: StatFlagsSchema,
+    clock: ClockConfigSchema,
+    clockState: z
+      .object({ runningSince: z.number().finite().nullable(), remainingMs: z.number().finite() })
+      .strict(),
+    breakUntil: z.number().finite().nullable(),
+  })
+  .strict();
+
+const SlotRefSchema: z.ZodType<SlotRef> = z.union([
+  z.object({ kind: z.literal('team'), teamId: IdSchema }),
+  z.object({
+    kind: z.literal('rank'),
+    rank: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  }),
+  z.object({ kind: z.enum(['winner', 'loser']), matchKey: z.string() }),
+]);
+
+const StageSchema = z.enum(['rr', 'semi', 'third', 'final']);
+const FieldSchema = z.union([z.literal(1), z.literal(2)]);
+
+export const MatchViewSchema: z.ZodType<MatchView> = z.object({
+  id: IdSchema,
+  key: z.string(),
+  stage: StageSchema,
+  round: z.number().int(),
+  field: FieldSchema,
+  ord: z.number().int(),
+  startTime: z.string(),
+  home: SlotRefSchema,
+  away: SlotRefSchema,
+  homeId: IdSchema.nullable(),
+  awayId: IdSchema.nullable(),
+  refMainId: IdSchema.nullable(),
+  refSideId: IdSchema.nullable(),
+  status: z.enum(['scheduled', 'live', 'review', 'final']),
+  statsOverride: StatFlagsSchema.nullable(),
+  clockOverride: ClockConfigSchema.nullable(),
+  live: LiveStateSchema.nullable(),
+  manual: z.object({ home: z.number(), away: z.number() }).nullable(),
+  plays: z.array(PlayRowSchema),
+  lastPushAt: z.string().nullable(),
+});
+
+const bundleShape = {
+  id: IdSchema,
+  rev: z.number().int(),
+  setup: SetupSchema,
+  picks: z.array(z.array(IdSchema)),
+  matches: z.array(MatchViewSchema),
+};
+export const BundleSchema: z.ZodType<Bundle> = z.object(bundleShape);
+
+export interface OrganizerBundle extends Bundle {
+  viewSlug: string;
+  /** Match id to scorer token. */
+  tokens: Record<ID, string>;
+}
+export const OrganizerBundleSchema: z.ZodType<OrganizerBundle> = z.object({
+  ...bundleShape,
+  viewSlug: z.string(),
+  tokens: z.record(z.string()),
+});
+
+export const TournamentItemSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  date: z.string(),
+  started: z.boolean(),
+  finished: z.boolean(),
+});
+export type TournamentItem = z.infer<typeof TournamentItemSchema>;
+export const TournamentListSchema = z.object({ items: z.array(TournamentItemSchema) });
+export type TournamentList = z.infer<typeof TournamentListSchema>;
+
+export const PeopleListSchema = z.object({
+  items: z.array(z.object({ id: z.string(), name: z.string() })),
+});
+export type PeopleList = z.infer<typeof PeopleListSchema>;
+
+export const EmptyBodySchema = z.object({}).strict();
+export const SaveSetupBodySchema = z.object({ rev: z.number().int(), setup: SetupSchema }).strict();
+export const MakeScheduleBodySchema = z.object({ rev: z.number().int() }).strict();
+export const PatchMatchBodySchema = z
+  .object({
+    field: FieldSchema,
+    round: int(1, 100),
+    ord: int(0, 1000),
+    startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    refMainId: IdSchema.nullable(),
+    refSideId: IdSchema.nullable(),
+    statsOverride: StatFlagsSchema.nullable(),
+    clockOverride: ClockConfigSchema.nullable(),
+  })
+  .partial()
+  .strict();
+export type PatchMatchBody = z.infer<typeof PatchMatchBodySchema>;
