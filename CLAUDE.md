@@ -1,7 +1,8 @@
 # Flag Tournament
 
 Mobile-first web app that runs a 4-team 5v5 flag football tournament: setup, sideline scoring, standings,
-player ranking, view-only page. Spec and plan: `docs/superpowers/`.
+player ranking, view-only page. Spec and plan: `docs/superpowers/`. Deploy guide: `docs/deploy.md`.
+Real-phone checklist: `docs/rehearsal.md`.
 
 ## Commands
 
@@ -11,9 +12,35 @@ player ranking, view-only page. Spec and plan: `docs/superpowers/`.
 | `pnpm build` | Typecheck, app build, API bundle `api/_bundle/app.mjs` |
 | `pnpm typecheck && pnpm lint && pnpm test` | Must be green before every commit |
 | `pnpm format` | Prettier write |
-| `pnpm test:e2e` | Playwright on port 4273 (starts its own server) |
+| `pnpm test:e2e` | Playwright, Chromium and WebKit, port 4273 (builds and starts its own server) |
 | `pnpm db:generate` | New migration from `server/db/schema.ts` |
 | `pnpm db:migrate` | Apply migrations to `DATABASE_URL` |
+
+Never run `pnpm build` and `pnpm test:e2e` at the same time: both write `dist/`.
+
+## Layout
+
+| Path | Holds |
+| --- | --- |
+| `src/domain/` | Tournament rules: schedule, plays, clock, standings, bracket, stats |
+| `src/api/` | Route table, zod schemas, client |
+| `src/score/` | Scorer's device store (Dexie) and sync |
+| `src/features/` | Screens: `organizer/` (`/`, `/t/:id`, `/m/:id`), `setup/`, `score/` (`/g/:token`), `viewer/` (`/v/:slug`), `shared/` |
+| `src/app/`, `src/ui/`, `src/lib/` | Router and service worker, controls, browser helpers |
+| `server/` | `http/` app and Vercel entry, `tournaments/`, `score/`, `auth/`, `db/` (Drizzle, migrations), `dev/` local API |
+| `api/index.ts` | The one Vercel function; loads the bundle built by `scripts/build-server.mjs` |
+
+## Server and deploy
+
+- Local API runs inside Vite (`server/dev/`). `DATABASE_URL` unset means PGlite; `FLAGT_PGLITE=memory` forces it in memory.
+- Test sign-in needs `FLAGT_TEST_AUTH=1` outside production and preview; the Vercel entry forces it off.
+- A production deploy builds then migrates (`scripts/vercel-build.mjs`); preview never migrates.
+- Organizer routes check ownership. The match link token is the scorer's credential: never log it in app code.
+
+## Tests
+
+- Unit and component tests sit in `__tests__/` next to the code (Vitest; server tests use PGlite).
+- `e2e/`: full tournament, offline reload, device takeover, screen sizes.
 
 ## Architecture rules
 
