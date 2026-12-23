@@ -109,6 +109,12 @@ export function EditFinalMatch({
         return onSaved(reply);
       } catch (err) {
         if (!alive.current) return;
+        // Put away elsewhere: the reload tells the page, and the edits stay until given up.
+        if (err instanceof ApiError && err.code === 'read-only') {
+          setError(t.state.readOnly);
+          await reload();
+          return;
+        }
         const moved = err instanceof ApiError && (err.code === 'stale' || err.code === 'locked');
         if (!moved) {
           console.warn('could not save the plays', err);
@@ -133,6 +139,7 @@ export function EditFinalMatch({
   const teams = teamsForLog(bundle, match);
   if (!teams) return null;
   const score = base.manual ?? scoreOf(activePlays(draft));
+  const readOnly = bundle.state !== 'active';
 
   const insert = (afterId: ID | null, data: Play) =>
     setDraft((rows) => {
@@ -168,7 +175,7 @@ export function EditFinalMatch({
         onForm={setForm}
       />
       {/* No bar at all when it would be empty: a play's own form has its own buttons. */}
-      {(form === 'closed' || (changed && !saving) || (error && !changed)) && (
+      {(form === 'closed' || readOnly || (changed && !saving) || (error && !changed)) && (
         <div className="sticky bottom-0 flex flex-col gap-2 bg-white py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           {changed && !saving && (
             <>
@@ -178,7 +185,8 @@ export function EditFinalMatch({
               )}
             </>
           )}
-          {error && !changed && <ErrorBanner>{error}</ErrorBanner>}
+          {error && !changed && !readOnly && <ErrorBanner>{error}</ErrorBanner>}
+          {readOnly && <ErrorBanner>{t.state.readOnly}</ErrorBanner>}
           {form === 'closed' && (
             <div className="grid grid-cols-2 gap-2">
               <Button size="lg" disabled={saving} onClick={() => (dirty ? setAsking('cancel') : close())}>
@@ -187,7 +195,7 @@ export function EditFinalMatch({
               <Button
                 size="lg"
                 variant="primary"
-                disabled={!dirty || saving || changed}
+                disabled={!dirty || saving || changed || readOnly}
                 onClick={() => void save()}
               >
                 {saving ? t.edit.saving : t.edit.save}

@@ -34,8 +34,10 @@ describe('server db', () => {
     const files = readdirSync(migrationsFolder)
       .filter((name) => name.endsWith('.sql'))
       .sort();
-    const apply = (names: string[]) =>
-      Promise.all(names.map((name) => pg.exec(readFileSync(join(migrationsFolder, name), 'utf8'))));
+    // One after the other: each migration builds on the ones before it.
+    const apply = async (names: string[]) => {
+      for (const name of names) await pg.exec(readFileSync(join(migrationsFolder, name), 'utf8'));
+    };
     await apply(files.slice(0, 3));
     await pg.exec(`insert into "user" (id, name, email) values ('u', 'n', 'e');
       insert into tournaments (id, owner_id, config, view_slug, rev) values ('t', 'u', '{}', 's', 7)`);

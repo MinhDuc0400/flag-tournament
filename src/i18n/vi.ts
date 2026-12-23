@@ -437,6 +437,26 @@ export const t = {
     loading: 'Đang tải\u2026',
     loadFailed: 'Chưa tải được. Kiểm tra mạng rồi thử lại.',
     createFailed: 'Chưa tạo được giải. Kiểm tra mạng rồi thử lại.',
+    archivedSection: (n: number) => `Lưu trữ (${n})`,
+    deletedSection: (n: number) => `Đã xóa (${n})`,
+  },
+  /** Putting a tournament away: archived (view only) or deleted (links off), both can be undone. */
+  state: {
+    archive: 'Lưu trữ',
+    unarchive: 'Bỏ lưu trữ',
+    delete: 'Xóa giải',
+    restore: 'Khôi phục',
+    archiveHint: 'Giải chuyển vào mục Lưu trữ, vẫn xem được và bỏ lưu trữ được.',
+    archiveAsk: 'Chuyển giải vào mục Lưu trữ? Vẫn xem được và bỏ lưu trữ được.',
+    archived: 'Giải đã lưu trữ, chỉ xem được.',
+    deleted: 'Giải đã xóa. Link xem và link tài biên không hoạt động.',
+    linksOff: 'Link xem đang tắt. Khôi phục giải để dùng lại.',
+    deleteAsk: 'Giải sẽ vào mục Đã xóa, link xem ngừng hoạt động. Khôi phục được bất cứ lúc nào.',
+    deleteUnfinishedAsk:
+      'Giải chưa đá xong. Giải sẽ vào mục Đã xóa, link xem và link tài biên ngừng hoạt động. Khôi phục được bất cứ lúc nào.',
+    deleteScoring:
+      'Đang có trận được ghi: play của tài biên nằm lại trên điện thoại của họ tới khi giải được khôi phục.',
+    readOnly: 'Giải đã lưu trữ hoặc đã xóa nên không sửa được.',
   },
   setup: {
     list: 'Danh sách giải',

@@ -48,6 +48,9 @@ Never run `pnpm build` and `pnpm test:e2e` at the same time: both write `dist/`.
   (ESLint enforces it). All tournament rules live there; plays are the only source of truth.
 - `src/api/` is the contract shared by client and server. Add a key to `API` only together with its handler
   (`createApp` throws otherwise). New route modules are imported in `server/http/routeModules.ts`.
+- A tournament is active, archived or deleted (`archived_at`, `deleted_at`); rows are never removed. Organizer
+  writes to a non-active one answer 409 `read-only`. A deleted one answers 404 on the view link and 410 `gone`
+  to scorers, whose devices must keep every unsent play until it is restored.
 - `server/` never imports React or Dexie. The Vercel bundle never imports PGlite.
 - All UI strings are in `src/i18n/vi.ts` (a pure module).
 

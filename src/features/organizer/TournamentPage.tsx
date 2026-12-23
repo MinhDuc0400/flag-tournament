@@ -1,22 +1,26 @@
 /** `/t/:id`: the day of the tournament. */
-import { useCallback } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import type { OrganizerBundle } from '@/api/contract';
+import { useCallback, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import type { OrganizerBundle, TournamentAction } from '@/api/contract';
 import { pairingConflicts } from '@/domain/bracket';
 import { bracketOf, tableOf } from '@/domain/bundle';
 import { refConflicts, scheduleOutdated } from '@/domain/schedule';
 import { t } from '@/i18n/vi';
 import { Champion } from '@/features/shared/Champion';
+import { isFinished } from '@/features/shared/isFinished';
 import { matchName } from '@/features/shared/labels';
 import { Leaderboards } from '@/features/shared/Leaderboards';
 import { MatchCard } from '@/features/shared/MatchCard';
 import { StandingsTable } from '@/features/shared/StandingsTable';
 import { UpdatedAt } from '@/features/shared/UpdatedAt';
 import { useBundle } from '@/features/shared/useBundle';
+import { Button } from '@/ui/Button';
+import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import { Segmented } from '@/ui/Segmented';
 import { matchDayApi, type MatchDayApi } from './api';
-import { NoBundle, PageShell } from './PageShell';
+import { DeleteTournament } from './DeleteTournament';
+import { NoBundle, PageShell, StateBanner } from './PageShell';
 import { refConflictText } from './refConflictText';
 import { ShareView } from './ShareView';
 import { TieBreak } from './TieBreak';
@@ -36,7 +40,7 @@ function Warnings({ bundle }: { bundle: OrganizerBundle }) {
   const booked = refConflicts(bundle.matches);
   return (
     <>
-      {scheduleOutdated(bundle.setup, bundle.matches) && (
+      {bundle.state === 'active' && scheduleOutdated(bundle.setup, bundle.matches) && (
         <div role="status" className="flex flex-col items-start rounded-[10px] bg-pick p-3 font-semibold">
           <p>{t.setup.review.outdated}</p>
           <Link
@@ -80,16 +84,65 @@ function Matches({ bundle }: { bundle: OrganizerBundle }) {
   ));
 }
 
+/** At the foot of the page: putting a tournament away. A deleted one has only the way back, above. */
+function Closing({
+  bundle,
+  busy,
+  onAction,
+}: {
+  bundle: OrganizerBundle;
+  busy: boolean;
+  onAction: (action: TournamentAction) => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  if (bundle.state === 'deleted') return null;
+  return (
+    <section className="mt-3 flex flex-col gap-2 border-t border-ink/20 pt-3">
+      {bundle.state === 'active' && isFinished(bundle) && (
+        <>
+          <p className="text-sm">{t.state.archiveHint}</p>
+          <Button disabled={busy} onClick={() => setAsking(true)}>
+            {t.state.archive}
+          </Button>
+        </>
+      )}
+      <DeleteTournament bundle={bundle} busy={busy} onDelete={() => onAction('delete')} />
+      {asking && (
+        <ConfirmSheet
+          title={t.state.archive}
+          question={t.state.archiveAsk}
+          onConfirm={() => {
+            setAsking(false);
+            onAction('archive');
+          }}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </section>
+  );
+}
+
 function Day({ id, api }: { id: string; api: MatchDayApi }) {
   const load = useCallback(() => api.get(id), [api, id]);
   const { bundle, error, loadedAt, reload, put } = useBundle<OrganizerBundle>(load);
   const [search, setSearch] = useSearchParams();
   const tab: Tab = TABS.find((name) => name === search.get('tab')) ?? 'matches';
-  const action = useAction();
+  const action = useAction(() => void reload());
+  const navigate = useNavigate();
+  // Sent here by a setup screen whose change was refused.
+  const refused = (useLocation().state as { readOnly?: boolean } | null)?.readOnly === true;
 
   if (!bundle) return <NoBundle error={error} notFound={t.day.notFound} retry={() => void reload()} />;
 
   const scheduled = bundle.matches.length > 0;
+  const active = bundle.state === 'active';
+  const setState = (next: TournamentAction) =>
+    void action.run(async () => {
+      const reply = await api.setState(bundle.id, next);
+      // A deleted tournament is left behind: it is now under "deleted" on the home page.
+      if (next === 'delete') navigate('/');
+      else put(reply);
+    });
   return (
     <PageShell back="/" label={t.setup.list}>
       <header>
@@ -99,14 +152,26 @@ function Day({ id, api }: { id: string; api: MatchDayApi }) {
         <p className="text-sm text-ink/70">{bundle.setup.date.split('-').reverse().join('/')}</p>
       </header>
       <UpdatedAt error={error} loadedAt={loadedAt} />
+      <StateBanner state={bundle.state}>
+        <Button
+          className="bg-white"
+          disabled={action.busy}
+          onClick={() => setState(bundle.state === 'deleted' ? 'restore' : 'unarchive')}
+        >
+          {bundle.state === 'deleted' ? t.state.restore : t.state.unarchive}
+        </Button>
+      </StateBanner>
+      {refused && <ErrorBanner>{t.state.readOnly}</ErrorBanner>}
       <Champion bundle={bundle} />
       <Warnings bundle={bundle} />
       {action.error && <ErrorBanner>{action.error}</ErrorBanner>}
-      <TieBreak
-        bundle={bundle}
-        busy={action.busy}
-        onPick={(order) => action.run(async () => put(await api.setPicks(bundle.id, order)))}
-      />
+      {active && (
+        <TieBreak
+          bundle={bundle}
+          busy={action.busy}
+          onPick={(order) => action.run(async () => put(await api.setPicks(bundle.id, order)))}
+        />
+      )}
       {/* Smaller text so that four tabs stay on one line. */}
       <div className="text-sm">
         <Segmented
@@ -120,23 +185,26 @@ function Day({ id, api }: { id: string; api: MatchDayApi }) {
       {tab === 'standings' && <StandingsTable bundle={bundle} />}
       {tab === 'players' && <Leaderboards bundle={bundle} />}
       {tab === 'share' && <ShareView bundle={bundle} />}
-      <details className="rounded-[10px] border border-ink/20 px-3">
-        <summary className="flex min-h-[46px] cursor-pointer items-center font-semibold">
-          {t.day.setup}
-        </summary>
-        <ul className="grid grid-cols-2 gap-2 pb-3">
-          {(Object.keys(t.setup.steps) as (keyof typeof t.setup.steps)[]).map((step) => (
-            <li key={step}>
-              <Link
-                to={`/t/${bundle.id}/setup/${step}`}
-                className="flex min-h-[46px] items-center rounded-[10px] bg-soft px-2 text-sm font-semibold"
-              >
-                {t.setup.steps[step]}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </details>
+      {active && (
+        <details className="rounded-[10px] border border-ink/20 px-3">
+          <summary className="flex min-h-[46px] cursor-pointer items-center font-semibold">
+            {t.day.setup}
+          </summary>
+          <ul className="grid grid-cols-2 gap-2 pb-3">
+            {(Object.keys(t.setup.steps) as (keyof typeof t.setup.steps)[]).map((step) => (
+              <li key={step}>
+                <Link
+                  to={`/t/${bundle.id}/setup/${step}`}
+                  className="flex min-h-[46px] items-center rounded-[10px] bg-soft px-2 text-sm font-semibold"
+                >
+                  {t.setup.steps[step]}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <Closing bundle={bundle} busy={action.busy} onAction={setState} />
     </PageShell>
   );
 }

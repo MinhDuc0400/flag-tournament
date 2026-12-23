@@ -411,3 +411,56 @@ describe('a missing match', () => {
     expect(screen.getByText(t.day.matchNotFound)).toBeInTheDocument();
   });
 });
+
+describe('a tournament put away', () => {
+  it.each(['archived', 'deleted'] as const)(
+    'shows a match of an %s one without any control',
+    async (state) => {
+      show(new FakeDay({ ...final(), state }), '/m/rr1');
+      expect(await screen.findByText(t.state[state])).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: t.day.playList })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: t.edit.start })).toBeNull();
+      expect(screen.queryByRole('heading', { name: t.manual.title })).toBeNull();
+      expect(screen.queryByRole('heading', { name: t.qr.scorer })).toBeNull();
+      expect(screen.queryByRole('button', { name: t.info.save })).toBeNull();
+      expect(screen.queryByRole('button', { name: t.state.restore })).toBeNull();
+      expect(screen.queryByRole('button', { name: t.state.unarchive })).toBeNull();
+    },
+  );
+
+  it('gives no scorer link for a match not yet played in a deleted one', async () => {
+    show(new FakeDay({ ...makeBundle(), state: 'deleted' }), '/m/rr1');
+    expect(await screen.findByText(t.state.deleted)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('says why a change was refused and reads the tournament again', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = new FakeDay(makeBundle());
+    api.newToken = async () => {
+      api.change({ ...api.bundle, state: 'deleted' });
+      throw new ApiError('read-only', 409);
+    };
+    show(api, '/m/rr1');
+    await tap(t.qr.renew);
+    await tap(t.score.confirm);
+    expect(screen.getByRole('alert')).toHaveTextContent(t.state.readOnly);
+    expect(await screen.findByText(t.state.deleted)).toBeInTheDocument();
+  });
+
+  it('keeps play edits on screen but unsavable when saving is refused', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = new FakeDay(final());
+    api.beforeEdit = () => {
+      api.change({ ...api.bundle, state: 'archived' });
+      api.editErrors.push(new ApiError('read-only', 409));
+    };
+    show(api, '/m/rr1');
+    await removeXp();
+    await tap(t.edit.save);
+    expect(screen.getByRole('alert')).toHaveTextContent(t.state.readOnly);
+    expect(screen.getByText(t.state.archived)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t.edit.save })).toBeDisabled();
+    expect(api.edits).toHaveLength(1);
+  });
+});

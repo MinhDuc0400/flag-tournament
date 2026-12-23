@@ -17,7 +17,7 @@ import { matchDayApi, type MatchDayApi } from './api';
 import { EditFinalMatch } from './EditFinalMatch';
 import { ManualResult } from './ManualResult';
 import { MatchSettings } from './MatchSettings';
-import { NoBundle, PageShell } from './PageShell';
+import { NoBundle, PageShell, StateBanner } from './PageShell';
 import { QrCard } from './QrCard';
 import { teamsForLog } from '@/features/shared/teamsForLog';
 import { useAction } from './useAction';
@@ -77,9 +77,10 @@ function Loaded({
   put,
 }: UseBundle<OrganizerBundle> & { bundle: OrganizerBundle; match: MatchView; api: MatchDayApi }) {
   const [editing, setEditing] = useState(false);
-  const action = useAction();
+  const action = useAction(() => void reload());
   const change = (request: () => Promise<OrganizerBundle>) => action.run(async () => put(await request()));
 
+  const active = bundle.state === 'active';
   const teams = teamsForLog(bundle, match);
   const overtaken = pairingConflicts(bracketOf(bundle), tableOf(bundle)).includes(match.id);
   const names = { home: sideName(bundle, match, 'home'), away: sideName(bundle, match, 'away') };
@@ -90,7 +91,7 @@ function Loaded({
       {teams && (
         <div className="flex flex-col gap-1">
           <h2 className="font-display text-2xl font-bold">{t.day.playList}</h2>
-          {match.status === 'final' && (
+          {active && match.status === 'final' && (
             <Button size="lg" onClick={() => setEditing(true)}>
               {t.edit.start}
             </Button>
@@ -139,16 +140,19 @@ function Loaded({
     />
   );
   // What is wanted first: the link before a match, the numbers once it is over.
-  const order = {
+  const controls = {
     scheduled: [link, settings, manual],
     live: [link, record, manual, settings],
     review: [link, record, manual, settings],
     final: [record, manual, link, settings],
   }[match.status];
+  // An archived or deleted tournament is only looked at: no link, no settings, no typed result.
+  const order = active ? controls : [record];
 
   return (
     <PageShell back={`/t/${bundle.id}`} label={t.day.back}>
       <UpdatedAt error={error} loadedAt={loadedAt} />
+      <StateBanner state={bundle.state} />
       <Scoreboard bundle={bundle} match={match} />
       {overtaken && (
         <p className="rounded-[10px] bg-pick p-3 text-sm font-semibold">

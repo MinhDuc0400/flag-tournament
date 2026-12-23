@@ -87,7 +87,9 @@ function Scorer({ token, api }: { token: string; api: ScoreApi }) {
     void open(false);
   };
 
-  if (state) return <Stored token={token} api={api} state={state} open={open} />;
+  if (state) {
+    return <Stored token={token} api={api} state={state} deleted={result === 'gone'} open={open} />;
+  }
 
   return (
     <Shell>
@@ -100,7 +102,7 @@ function Scorer({ token, api }: { token: string; api: ScoreApi }) {
       ) : result === 'error' ? (
         <Message text={t.score.openError} onRetry={retry} />
       ) : result === 'taken' ? (
-        <Takeover token={token} api={api} unsent={[]} onTake={async () => (await open(true)) === 'write'} />
+        <Takeover token={token} api={api} unsent={[]} onTake={() => open(true)} />
       ) : (
         <Message text={t.score.loading} />
       )}
@@ -112,11 +114,14 @@ function Stored({
   token,
   api,
   state,
+  deleted,
   open,
 }: {
   token: string;
   api: ScoreApi;
   state: MatchState;
+  /** The last look found the tournament deleted, and this device may not write. */
+  deleted: boolean;
   open: (force: boolean) => Promise<OpenResult | 'error'>;
 }) {
   const { match, plays, orphans, unsent, matchUnsent } = state;
@@ -140,7 +145,7 @@ function Stored({
   if (mode === 'taken' && status !== 'final') {
     return (
       <Shell>
-        <Takeover token={token} api={api} unsent={left} onTake={async () => (await open(true)) === 'write'} />
+        <Takeover token={token} api={api} unsent={left} onTake={() => open(true)} />
       </Shell>
     );
   }
@@ -151,7 +156,9 @@ function Stored({
         <div className="flex flex-col gap-2 p-2">
           {status !== 'final' && (
             <>
-              <p className="rounded-[10px] bg-pick p-3 font-semibold">{t.score.closed}</p>
+              <p className="rounded-[10px] bg-pick p-3 font-semibold">
+                {deleted ? t.score.goneNew : t.score.closed}
+              </p>
               <Button onClick={() => void open(false)}>{t.score.retry}</Button>
             </>
           )}

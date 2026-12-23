@@ -111,7 +111,8 @@ it('máy chưa bàn giao xong thì chờ tới khi khôi phục', async () => {
 
   await act('delete');
   expect(await flush(token, scoreApi)).toBe('retry');
-  expect(await openMatch(token, scoreApi)).toBe('taken');
+  // It may not write, so it is told why; what it holds stays as it was.
+  expect(await openMatch(token, scoreApi)).toBe('gone');
   const waiting = await local();
   expect([waiting.match.unsettled, waiting.plays.length, waiting.unsent, waiting.orphans]).toEqual([
     true,

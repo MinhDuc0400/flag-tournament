@@ -1,7 +1,7 @@
 # Flag Tournament
 
 Web app chạy giải flag football 5v5 nội bộ 4 đội: tạo giải, ghi trận ngoài sân (kể cả khi mất mạng), bảng xếp hạng,
-ranking cầu thủ, trang chỉ xem.
+ranking cầu thủ, trang chỉ xem. Giải đã xong lưu trữ được để xem lại; giải xóa rồi vẫn khôi phục được.
 
 ```bash
 pnpm install   # Node 22+, pnpm 9

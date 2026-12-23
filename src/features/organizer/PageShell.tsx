@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { ApiError } from '@/api/client';
+import type { TournamentState } from '@/api/contract';
 import { t } from '@/i18n/vi';
 import { Button } from '@/ui/Button';
 
@@ -13,6 +14,17 @@ export function PageShell({ back, label, children }: { back: string; label: stri
       </Link>
       {children}
     </main>
+  );
+}
+
+/** Why nothing can be changed, with the way back when the page offers it. */
+export function StateBanner({ state, children }: { state: TournamentState; children?: ReactNode }) {
+  if (state === 'active') return null;
+  return (
+    <div role="status" className="flex flex-col gap-2 rounded-[10px] bg-pick p-3 font-semibold">
+      <p>{t.state[state]}</p>
+      {children}
+    </div>
   );
 }
 

@@ -52,8 +52,9 @@ function status(state: UseSetup['saveState']): string {
 }
 
 function Editor({ id, step, api }: { id: string; step: Step; api: OrganizerApi }) {
-  const { load, bundle, setup, update, saveState, rejected, issues, flush, retry, reload, makeSchedule } =
+  const { load, bundle, setup, update, saveState, rejected, issues, flush, retry, reload, ...session } =
     useSetup(id, api);
+  const { makeSchedule, remove, refusedReadOnly } = session;
   const people = useCallback(() => api.people(), [api]);
 
   useEffect(() => {
@@ -81,6 +82,11 @@ function Editor({ id, step, api }: { id: string; step: Step; api: OrganizerApi }
     );
   }
 
+  // Archived or deleted: the tournament's page shows it, read only.
+  if (bundle.state !== 'active') {
+    return <Navigate to={`/t/${id}`} replace state={refusedReadOnly ? { readOnly: true } : null} />;
+  }
+
   const index = STEPS.indexOf(step);
   const path = (i: number) => `/t/${id}/setup/${STEPS[i]}`;
   const props: StepProps = {
@@ -103,6 +109,7 @@ function Editor({ id, step, api }: { id: string; step: Step; api: OrganizerApi }
         {...props}
         blocked={saveState === 'stale' || saveState === 'rejected'}
         makeSchedule={makeSchedule}
+        remove={remove}
       />
     ),
   };

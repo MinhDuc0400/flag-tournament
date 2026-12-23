@@ -126,9 +126,11 @@ export function openMatch(token: string, api: ScoreApi, force = false): Promise<
       }
       // Anything else is a fault on this device, not a server that cannot be reached.
       if (!(err instanceof ApiError) && !(err instanceof NetworkError)) throw err;
-      // A deleted tournament can be restored: what is stored here stays exactly as it is.
-      if (known) return known.mode;
-      return isRefusal(err, 410, 'gone') ? 'gone' : 'offline-new';
+      // A deleted tournament can be restored: what is stored here stays exactly as it is. A device that may
+      // write carries on; any other is told why the server will not answer.
+      const gone = isRefusal(err, 410, 'gone');
+      if (known) return gone && known.mode !== 'write' ? 'gone' : known.mode;
+      return gone ? 'gone' : 'offline-new';
     }
   });
 }

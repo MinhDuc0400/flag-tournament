@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/vi';
@@ -99,5 +99,46 @@ describe('home', () => {
     const router = show(new FakeOrganizer());
     await click(t.home.create);
     expect(router.state.location.pathname).toBe('/t/t1/setup/info');
+  });
+
+  it('keeps archived and deleted tournaments apart, folded away, and opens their page', async () => {
+    const api = new FakeOrganizer();
+    const item = { date: '2026-12-24', started: false, scheduled: false, finished: false };
+    api.items = [
+      { ...item, id: 'a', name: 'Cũ', scheduled: true, finished: true, state: 'archived' },
+      { ...item, id: 'b', name: 'Bỏ', state: 'deleted' },
+    ];
+    show(api);
+    expect(await screen.findByText(t.home.empty)).toBeInTheDocument();
+    for (const [title, name, to] of [
+      [t.home.archivedSection(1), 'Cũ', '/t/a'],
+      [t.home.deletedSection(1), 'Bỏ', '/t/b'],
+    ] as const) {
+      const details = screen.getByText(title).closest('details')!;
+      expect(details.open).toBe(false);
+      expect(within(details).getByRole('link', { name: new RegExp(name), hidden: true })).toHaveAttribute(
+        'href',
+        to,
+      );
+    }
+  });
+
+  it('shows no section for what there is none of', async () => {
+    const api = new FakeOrganizer();
+    api.items = [
+      {
+        id: 'a',
+        name: 'Nay',
+        date: '2026-12-24',
+        started: false,
+        scheduled: true,
+        finished: false,
+        state: 'active',
+      },
+    ];
+    show(api);
+    await screen.findByRole('link', { name: /Nay/ });
+    expect(screen.queryByText(t.home.empty)).toBeNull();
+    expect(document.querySelector('details')).toBeNull();
   });
 });

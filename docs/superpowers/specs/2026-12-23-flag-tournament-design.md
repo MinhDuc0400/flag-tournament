@@ -28,6 +28,8 @@ App thành công khi:
 - Ranking cầu thủ trong giải.
 - Trang chỉ xem cho cầu thủ và khán giả.
 - Mobile first: mọi việc, kể cả tạo giải, làm được trên điện thoại rộng 360 px.
+- **[Bổ sung 2026-12-24]** Lưu trữ giải đã xong để sau xem lại, và xóa giải (khôi phục được). **[Bạn]** Không có xóa vĩnh
+  viễn. **[Tự quyết]**
 
 **Ngoài phạm vi MVP**
 
@@ -87,6 +89,14 @@ máy tìm kiếm lập chỉ mục. Trang này chỉ có tên và số áo cầu
 - **Trọng tài:** tên. Mỗi trận gắn một tài chính và, nếu giải dùng 2 tài, một tài biên.
 - **Trận:** vòng, lượt, sân, giờ dự kiến, hai đội (có thể còn trống, ví dụ "Hạng 1"), trạng thái, cài đặt riêng nếu có.
 - **Play:** từng sự kiện trong trận, theo thứ tự.
+
+**[Bổ sung 2026-12-24] Trạng thái của giải:** đang dùng, **đã lưu trữ** hoặc **đã xóa**. Chỉ chủ giải đổi được, và đổi
+lại được bất cứ lúc nào; không dòng dữ liệu nào bị bỏ đi.
+
+- Lưu trữ chỉ làm được khi giải đã xong (đã có hạng chung cuộc). Giải lưu trữ chỉ xem được, link xem vẫn chạy.
+- Xóa được giải bất kỳ, kể cả khi đang đá. Link xem và link tài biên ngừng hoạt động cho tới khi khôi phục. Xóa một giải
+  đã lưu trữ thì khôi phục sẽ trở về lưu trữ.
+- Giải đã lưu trữ hoặc đã xóa không sửa được gì; trang đang mở ở máy khác mà lưu vào sẽ được báo và tải lại.
 
 **Nguyên tắc:** danh sách play là nguồn gốc duy nhất. Tỉ số, box score, bảng xếp hạng và ranking luôn được tính lại từ
 play của trận, không lưu thành số riêng để sửa tay. Nhờ vậy sửa một play là mọi bảng tự đúng. Ngoại lệ duy nhất là trận
@@ -254,6 +264,9 @@ Sau khi xác nhận, máy của tài biên chỉ còn xem. Muốn sửa thì ban
   vào; máy cũ hiện danh sách để người ghi mới nhập lại. **[Tự quyết]**
 - Trình duyệt trong Zalo, Messenger có thể không giữ dữ liệu ổn định, nên khi nhận ra thì app nhắc mở bằng Safari hoặc
   Chrome. Trang đăng nhập ban tổ chức cũng nhắc như vậy vì Google chặn đăng nhập trong các trình duyệt đó. **[Tự quyết]**
+- **[Bổ sung 2026-12-24]** Giải bị xóa khi đang ghi: không mất play nào. Máy tài biên báo giải đã bị xóa, vẫn ghi tiếp
+  được trên máy, giữ mọi play chưa gửi và tự gửi khi giải được khôi phục. Máy chưa từng mở trận chỉ thấy lời báo và nút
+  thử lại.
 
 ## 8. Ban tổ chức trong ngày thi đấu
 
@@ -265,6 +278,11 @@ Màn chính của giải là danh sách trận theo lượt: sân, giờ, trạn
   máy ghi cũ không gửi thêm được; play còn kẹt thì hiện trên máy đó. **[Tự quyết]**
 - **Sửa trận đã xong:** ban tổ chức sửa danh sách play như ở mục 7, rồi bấm Lưu. Trận vẫn là đã xong, không cần tài chính xác nhận
   lại, và các bảng giữ số cũ tới lúc Lưu nên cặp chung kết không bị trống giữa chừng. **[Tự quyết]**
+
+**[Bổ sung 2026-12-24]** Trang chủ chỉ liệt kê giải đang dùng; bên dưới có hai mục gập **Lưu trữ** và **Đã xóa**. Cuối
+trang giải có **Lưu trữ** (khi giải đã xong) và **Xóa giải**; giải chưa tạo lịch xóa được ở bước **Xem lại**. Cả hai việc
+đều hỏi lại trước khi làm; xóa giải chưa xong thì cảnh báo mạnh hơn, nhất là khi có trận đang được ghi. Trang giải đã lưu
+trữ có **Bỏ lưu trữ**, đã xóa có **Khôi phục**.
 
 Trạng thái trận: chưa bắt đầu → đang đá → chờ xác nhận → đã xong. Trong lúc chờ xác nhận, tài biên vẫn quay lại ghi tiếp được.
 
@@ -324,6 +342,9 @@ Play "Chưa rõ ai" vẫn tính cho đội, không vào ranking.
 Một link cho cả giải, bốn mục: **Lịch** (mặc định, trận đang đá lên đầu), **Xếp hạng**, **Cầu thủ**, **Đội**. Chạm vào trận để
 xem tỉ số, box score và danh sách play. Khi có trận đang đá, trang tự cập nhật trong khoảng 10 giây. Khi trận chưa xác
 nhận, tỉ số ghi rõ "chưa xác nhận". **[Tự quyết]**
+
+**[Bổ sung 2026-12-24]** Giải đã lưu trữ thì link xem vẫn như cũ. Giải đã xóa thì link báo "Không tìm thấy giải"; khôi
+phục xong dùng lại đúng link đó.
 
 ## 12. Công nghệ và kiểm thử
 

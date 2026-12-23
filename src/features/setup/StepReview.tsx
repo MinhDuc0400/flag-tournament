@@ -5,6 +5,8 @@ import { scheduleOutdated } from '@/domain/schedule';
 import type { SetupIssue } from '@/domain/setup';
 import { levelOf } from '@/domain/statLevels';
 import { t } from '@/i18n/vi';
+import { DeleteTournament } from '@/features/organizer/DeleteTournament';
+import { useAction } from '@/features/organizer/useAction';
 import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { ErrorBanner } from '@/ui/ErrorBanner';
@@ -18,16 +20,19 @@ export function StepReview({
   started,
   blocked,
   makeSchedule,
+  remove,
 }: StepProps & {
   /** The setup cannot be saved right now, so no schedule can be made from it. */
   blocked: boolean;
   makeSchedule: (seen: string[]) => Promise<ScheduleRefusal | null>;
+  remove: () => Promise<void>;
 }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<ScheduleRefusal | null>(null);
   /** The matches that were on screen when a remake was asked for. */
   const [asking, setAsking] = useState<string[] | null>(null);
+  const deletion = useAction();
   const made = bundle.matches.length > 0;
   const outdated = scheduleOutdated(setup, bundle.matches);
 
@@ -139,6 +144,17 @@ export function StepReview({
         </>
       )}
       {made && openLink}
+      {deletion.error && <ErrorBanner>{deletion.error}</ErrorBanner>}
+      <DeleteTournament
+        bundle={bundle}
+        busy={busy || deletion.busy}
+        onDelete={() =>
+          void deletion.run(async () => {
+            await remove();
+            navigate('/');
+          })
+        }
+      />
       {asking && (
         <ConfirmSheet
           title={t.setup.review.remake}

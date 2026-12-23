@@ -27,9 +27,18 @@ interface State {
   saveState: SaveState;
   /** Why the server last refused a change. */
   rejected: Rejection | null;
+  /** A change was refused because the tournament has been archived or deleted meanwhile. */
+  refusedReadOnly: boolean;
 }
 
-const INITIAL: State = { load: 'loading', bundle: null, setup: null, saveState: 'saved', rejected: null };
+const INITIAL: State = {
+  load: 'loading',
+  bundle: null,
+  setup: null,
+  saveState: 'saved',
+  rejected: null,
+  refusedReadOnly: false,
+};
 
 /** No usable answer, so the request may or may not have happened. */
 const isUnknown = (err: unknown): boolean =>
@@ -111,6 +120,11 @@ class SetupSession {
     this.version = this.saved = 0;
     this.sent = [];
     this.staleKeys = [];
+    // Put away: no setup screens, and the drafts wait on this device for it to come back.
+    if (bundle.state !== 'active') {
+      this.set({ load: 'ready', bundle, setup, saveState, rejected: null });
+      return;
+    }
     const held = digest(bundle.setup);
     const drafts = readDrafts(this.id).filter(({ key, draft }) => {
       // Nothing in it that the server does not have.
@@ -199,6 +213,9 @@ class SetupSession {
     if (this.state.load !== 'ready') return false;
     while (this.version !== this.saved) {
       if (this.making) await this.making;
+      // Deleted while waiting, or put away elsewhere: there is nothing to send any more.
+      if (this.version === this.saved) break;
+      if (this.state.bundle?.state !== 'active') return false;
       const sending = this.version;
       if (this.state.saveState === 'stale' || !(await this.send())) return false;
       // Edited while that was on its way: let the typing stop first, unless someone is waiting.
@@ -251,6 +268,10 @@ class SetupSession {
       return this.revert((err.details ?? []) as LockedChange[], version);
     }
     if (isUnknown(err)) return this.wentOffline();
+    if (err instanceof ApiError && err.code === 'read-only') {
+      forget();
+      return this.putAway();
+    }
     // The server answered and did not take it, so it cannot be holding this one.
     forget();
     if (err instanceof ApiError && err.status === 401) {
@@ -288,6 +309,37 @@ class SetupSession {
       return null;
     }
   }
+
+  /** The server takes no changes. The draft stays as typed; true when it can be sent after all. */
+  private async putAway(): Promise<boolean> {
+    const fresh = await this.fetch();
+    if (!fresh) return false;
+    // Already brought back: send again.
+    if (fresh.state === 'active') return true;
+    this.set({ bundle: fresh, refusedReadOnly: true });
+    return false;
+  }
+
+  /**
+   * Deletes the tournament. What is typed is sent first, so that restoring brings it back too; after that
+   * nothing more is sent, and this page's drafts go. Throws when the server did not take the delete.
+   */
+  remove = async (): Promise<void> => {
+    await this.flush();
+    let release = () => {};
+    this.making = new Promise((resolve) => {
+      release = resolve;
+    });
+    try {
+      await this.api.setState(this.id, 'delete');
+      this.saved = this.version;
+      clearTimeout(this.timer);
+      for (const key of [this.key, ...this.staleKeys]) writeDraft(key, null);
+    } finally {
+      this.making = null;
+      release();
+    }
+  };
 
   /** The revision moved. Carry on if the setup there is still ours, otherwise stop. */
   private async rebase(): Promise<boolean> {
@@ -351,6 +403,8 @@ class SetupSession {
         } else if (err instanceof ApiError && err.code === 'locked') {
           const fresh = await this.fetch();
           if (fresh) this.set({ bundle: fresh });
+        } else if (err instanceof ApiError && err.code === 'read-only') {
+          await this.putAway();
         } else console.error('could not make the schedule', err);
         return 'failed';
       } finally {
@@ -369,6 +423,8 @@ export interface UseSetup {
   update: (change: (setup: Setup) => Setup) => void;
   saveState: SaveState;
   rejected: Rejection | null;
+  refusedReadOnly: boolean;
+  remove: () => Promise<void>;
   issues: SetupIssue[];
   flush: () => Promise<boolean>;
   retry: () => void;
@@ -394,5 +450,6 @@ export function useSetup(id: string, api: OrganizerApi = organizerApi): UseSetup
     retry,
     reload: session.reload,
     makeSchedule: session.makeSchedule,
+    remove: session.remove,
   };
 }

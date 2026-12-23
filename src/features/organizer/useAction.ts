@@ -6,11 +6,13 @@ import { t } from '@/i18n/vi';
 function messageOf(err: unknown): string {
   if (err instanceof NetworkError) return t.day.offline;
   if (err instanceof ApiError && err.code === 'tie') return t.manual.tie;
+  if (err instanceof ApiError && err.code === 'read-only') return t.state.readOnly;
   if (err instanceof ApiError && err.status === 401) return t.day.signedOut;
   return t.day.failed;
 }
 
-export function useAction() {
+/** `onReadOnly`: the tournament was put away elsewhere, so what is on screen is out of date. */
+export function useAction(onReadOnly?: () => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** True when the server took the change. */
@@ -23,6 +25,7 @@ export function useAction() {
     } catch (err) {
       console.warn('the change was not made', err);
       setError(messageOf(err));
+      if (err instanceof ApiError && err.code === 'read-only') onReadOnly?.();
       return false;
     } finally {
       setBusy(false);

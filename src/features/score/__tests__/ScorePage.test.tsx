@@ -92,6 +92,61 @@ describe('a deleted tournament', () => {
   });
 });
 
+describe('a deleted tournament, on a device that may not write', () => {
+  /** This device records, then another one takes the match. */
+  async function takenOver() {
+    const server = makeServer();
+    const view = renderScore(server);
+    await findButton(s.actions.pull);
+    server.writer = 'someone-else';
+    await tap(s.actions.pull);
+    await tap('#4 Huy');
+    await shows(s.taken);
+    return { server, view };
+  }
+
+  it('says so when taking over fails for it, not that the network is at fault', async () => {
+    const { server } = await takenOver();
+    server.deleted = true;
+    await tap(s.takeOver);
+    await tap(s.confirm);
+    expect(await shows(s.goneNew)).toBeInTheDocument();
+    expect(screen.queryByText(s.takeOverFailed)).toBeNull();
+    server.deleted = false;
+    await tap(s.takeOver);
+    await tap(s.confirm);
+    expect(await findButton(s.actions.pull)).toBeInTheDocument();
+  });
+
+  it('says so when the look at the match is refused for it', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { server, view } = await takenOver();
+    view.unmount();
+    server.deleted = true;
+    renderScore(server);
+    // The takeover screen, once the copy on the phone has been read.
+    expect(await shows(s.taken)).toBeInTheDocument();
+    expect(await shows(s.goneNew)).toBeInTheDocument();
+    expect(screen.queryByText(s.peekFailed)).toBeNull();
+    expect(screen.queryByText(s.closed)).toBeNull();
+  });
+
+  it('says so on retry from a closed match', async () => {
+    const server = makeServer();
+    const first = renderScore(server);
+    await findButton(s.actions.pull);
+    first.unmount();
+    server.gone = true;
+    renderScore(server);
+    expect(await shows(s.closed)).toBeInTheDocument();
+    server.gone = false;
+    server.deleted = true;
+    await tap(s.retry);
+    expect(await shows(s.goneNew)).toBeInTheDocument();
+    expect(screen.queryByText(s.closed)).toBeNull();
+  });
+});
+
 describe('another device', () => {
   it('shows the last play and takes over only after confirming', async () => {
     const server = makeServer({ plays: [pull] });

@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, NetworkError } from '@/api/client';
 import { SETUP_ISSUE_CODES } from '@/domain/setup';
 import { t } from '@/i18n/vi';
+import { readDrafts } from '../draft';
 import { SetupPage } from '../SetupPage';
 import { FakeOrganizer, fullSetup } from './fakes';
 
@@ -33,6 +35,15 @@ const click = async (name: string | RegExp) => {
   await act(async () => {
     fireEvent.click(button);
   });
+};
+const screenLabel = async (label: string) => {
+  await screen.findByLabelText(label);
+  return label;
+};
+/** The confirm sheet ignores a tap made right after it opened. */
+const confirm = async () => {
+  vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 1000);
+  await click(t.score.confirm);
 };
 const teamPath = (api: FakeOrganizer, i = 0) => `/t/t1/setup/teams?team=${api.bundle.setup.teams[i]!.id}`;
 
@@ -205,5 +216,82 @@ describe('setup steps', () => {
 
   it('has a text for every issue code', () => {
     for (const code of SETUP_ISSUE_CODES) expect(s.issues[code], code).toBeTruthy();
+  });
+});
+
+describe('a tournament put away', () => {
+  it.each(['archived', 'deleted'] as const)('has no setup screens when %s', async (state) => {
+    const api = new FakeOrganizer(fullSetup());
+    api.bundle.state = state;
+    const { router } = show(api, '/t/t1/setup/info');
+    expect(await screen.findByText('trang giải')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/t/t1');
+  });
+
+  it('keeps typed edits on the device when the save is refused, and says why', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = new FakeOrganizer(fullSetup());
+    api.save = async () => {
+      api.bundle = { ...api.bundle, rev: api.bundle.rev + 1, state: 'archived' };
+      throw new ApiError('read-only', 409);
+    };
+    const { router } = show(api, '/t/t1/setup/info');
+    change(await screenLabel(s.info.name), 'Tên mới');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/t/t1'));
+    expect(router.state.location.state).toEqual({ readOnly: true });
+    expect(readDrafts('t1').map((d) => d.draft.setup.name)).toEqual(['Tên mới']);
+  });
+
+  it('deletes from the review step after a confirm, leaving no draft behind', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    const view = show(api, '/t/t1/setup/info');
+    change(await screenLabel(s.info.name), 'Tên mới');
+    await act(async () => {
+      await view.router.navigate('/t/t1/setup/review');
+    });
+    await click(t.state.delete);
+    expect(screen.getByRole('dialog')).toHaveTextContent(t.state.deleteUnfinishedAsk);
+    await confirm();
+    expect(view.router.state.location.pathname).toBe('/');
+    expect(api.bundle.state).toBe('deleted');
+    expect(api.bundle.setup.name).toBe('Tên mới');
+    view.unmount();
+    expect(api.saves).toHaveLength(1);
+    expect(readDrafts('t1')).toEqual([]);
+  });
+
+  it('does not send what was typed while the delete is on its way', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    const view = show(api, '/t/t1/setup/review');
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const real = api.setState.bind(api);
+    api.setState = async (id, action) => {
+      await gate;
+      return real(id, action);
+    };
+    await click(t.state.delete);
+    await confirm();
+    await act(async () => {
+      await view.router.navigate('/t/t1/setup/info');
+    });
+    change(await screenLabel(s.info.name), 'Muộn');
+    await act(async () => release());
+    view.unmount();
+    expect(api.saves).toEqual([]);
+    expect(readDrafts('t1')).toEqual([]);
+  });
+
+  it('stays and says so when the delete cannot be sent', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = new FakeOrganizer(fullSetup());
+    const { router } = show(api, '/t/t1/setup/review');
+    api.setState = async () => {
+      throw new NetworkError();
+    };
+    await click(t.state.delete);
+    await confirm();
+    expect(screen.getByText(t.day.offline)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/t/t1/setup/review');
   });
 });

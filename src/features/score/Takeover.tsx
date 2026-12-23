@@ -1,11 +1,11 @@
 /** Another device is scoring this match: what the server last got from it, and how to take over. */
 import { useEffect, useState } from 'react';
-import type { ScoreApi } from '@/api/client';
+import { ApiError, type ScoreApi } from '@/api/client';
 import type { ScorePeek } from '@/api/contract';
 import { activePlays } from '@/domain/play';
 import { t } from '@/i18n/vi';
 import type { Orphan } from '@/score/db';
-import { browserWriterId } from '@/score/matchStore';
+import { browserWriterId, type OpenResult } from '@/score/matchStore';
 import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { ErrorBanner } from '@/ui/ErrorBanner';
@@ -41,15 +41,15 @@ export interface TakeoverProps {
   token: string;
   api: ScoreApi;
   unsent: Orphan[];
-  /** Resolves to false when the match could not be taken. */
-  onTake: () => Promise<boolean>;
+  /** The match was taken only when this resolves to `write`. */
+  onTake: () => Promise<OpenResult | 'error'>;
 }
 
 export function Takeover({ token, api, unsent, onTake }: TakeoverProps) {
-  const [peek, setPeek] = useState<ScorePeek | 'failed' | null>(null);
+  const [peek, setPeek] = useState<ScorePeek | 'failed' | 'gone' | null>(null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [refused, setRefused] = useState<OpenResult | 'error' | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -57,7 +57,7 @@ export function Takeover({ token, api, unsent, onTake }: TakeoverProps) {
       (found) => current && setPeek(found),
       (err: unknown) => {
         console.warn('could not look at the match', err);
-        if (current) setPeek('failed');
+        if (current) setPeek(err instanceof ApiError && err.status === 410 ? 'gone' : 'failed');
       },
     );
     return () => {
@@ -65,7 +65,7 @@ export function Takeover({ token, api, unsent, onTake }: TakeoverProps) {
     };
   }, [api, token]);
 
-  const seen = peek && peek !== 'failed' ? peek : null;
+  const seen = typeof peek === 'object' ? peek : null;
   const teams = seen ? teamsOf(seen.ctx) : null;
   const last = seen ? activePlays(seen.plays).at(-1) : undefined;
   const periods = seen?.live?.clock.periods;
@@ -73,9 +73,13 @@ export function Takeover({ token, api, unsent, onTake }: TakeoverProps) {
   const take = async () => {
     setAsking(false);
     setBusy(true);
-    setFailed(!(await onTake()));
+    const result = await onTake();
+    setRefused(result === 'write' ? null : result);
     setBusy(false);
   };
+
+  // Deleted: say that, not that the network is at fault. What was seen last is the newer word.
+  const gone = refused === 'gone' || (refused === null && peek === 'gone');
 
   return (
     <main className="flex flex-col gap-3 p-3">
@@ -100,7 +104,8 @@ export function Takeover({ token, api, unsent, onTake }: TakeoverProps) {
       )}
       {peek === 'failed' && <p>{t.score.peekFailed}</p>}
       <UnsentList plays={unsent} teams={teams} periods={periods} />
-      {failed && <ErrorBanner>{t.score.takeOverFailed}</ErrorBanner>}
+      {gone && <ErrorBanner>{t.score.goneNew}</ErrorBanner>}
+      {refused && !gone && <ErrorBanner>{t.score.takeOverFailed}</ErrorBanner>}
       <Button size="lg" variant="dark" disabled={busy} onClick={() => setAsking(true)}>
         {t.score.takeOver}
       </Button>
