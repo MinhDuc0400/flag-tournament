@@ -8,6 +8,7 @@ import { openMatch, useMatch, type MatchState, type OpenResult } from '@/score/m
 import { startSync } from '@/score/sync';
 import { Button } from '@/ui/Button';
 import { InAppNotice } from '@/ui/InAppNotice';
+import { useNoIndex } from '@/ui/pageMeta';
 import { teamsOf } from './labels';
 import { LiveMatch } from './LiveMatch';
 import { PreMatch } from './PreMatch';
@@ -17,6 +18,7 @@ import { Takeover, UnsentList } from './Takeover';
 
 export function ScorePage({ api = scoreApi }: { api?: ScoreApi }) {
   const { token = '' } = useParams();
+  useNoIndex();
   return <Scorer key={token} token={token} api={api} />;
 }
 

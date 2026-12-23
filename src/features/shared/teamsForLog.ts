@@ -1,6 +1,6 @@
 import type { Bundle, MatchView } from '@/domain/bundle';
 import type { Teams } from '@/features/score/labels';
-import { teamName } from '@/features/shared/labels';
+import { teamName } from './labels';
 
 /** The two teams as the play list takes them; null while one is not decided. */
 export function teamsForLog(bundle: Bundle, match: MatchView): Teams | null {

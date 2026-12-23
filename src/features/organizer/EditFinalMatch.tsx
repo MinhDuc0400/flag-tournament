@@ -14,7 +14,7 @@ import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { ErrorBanner } from '@/ui/ErrorBanner';
 import type { MatchDayApi } from './api';
-import { teamsForLog } from './teamsForLog';
+import { teamsForLog } from '@/features/shared/teamsForLog';
 
 /** Each push by any scorer moves the revision on, so a save may have to be sent again. */
 const ATTEMPTS = 5;

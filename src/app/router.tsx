@@ -4,6 +4,10 @@ import { MatchPage } from '@/features/organizer/MatchPage';
 import { TournamentPage } from '@/features/organizer/TournamentPage';
 import { ScorePage } from '@/features/score/ScorePage';
 import { SetupPage } from '@/features/setup/SetupPage';
+import { PlayerPage } from '@/features/viewer/PlayerPage';
+import { ViewerLayout } from '@/features/viewer/ViewerLayout';
+import { ViewerMatch } from '@/features/viewer/ViewerMatch';
+import { ViewerPage } from '@/features/viewer/ViewerPage';
 import { t } from '@/i18n/vi';
 
 function NotFound() {
@@ -23,6 +27,15 @@ export const routes: RouteObject[] = [
   { path: '/m/:id', element: <MatchPage /> },
   { path: '/t/:id/setup/:step', element: <SetupPage /> },
   { path: '/g/:token', element: <ScorePage /> },
+  {
+    path: '/v/:slug',
+    element: <ViewerLayout />,
+    children: [
+      { index: true, element: <ViewerPage /> },
+      { path: 'm/:matchId', element: <ViewerMatch /> },
+      { path: 'p/:playerId', element: <PlayerPage /> },
+    ],
+  },
   { path: '*', element: <NotFound /> },
 ];
 

@@ -5,7 +5,7 @@ import { activePlays, scoreOf } from './play';
 import type { SlotRef } from './schedule';
 import type { Setup } from './setup';
 import { standings, type Result } from './standings';
-import { leaderboards, type Board, type StatMatch } from './stats';
+import { emptyLine, leaderboards, matchStats, type Board, type StatLine, type StatMatch } from './stats';
 import type {
   ClockConfig,
   ID,
@@ -150,4 +150,37 @@ export function boardsOf(b: Bundle): Board[] {
     b.setup.stats,
     b.setup.mvp,
   );
+}
+
+export interface PlayerRecord {
+  teamId: ID;
+  total: StatLine;
+  /** Only from matches that recorded every attempt, so a rate can be made of them. */
+  passing: { completions: number; attempts: number };
+  /** Confirmed matches of the player's team. `incomplete`: not all the tournament's stats were recorded. */
+  matches: { match: MatchView; line: StatLine; incomplete: boolean }[];
+}
+
+/** One player's numbers, from the same matches as the boards. Null for a player on no roster. */
+export function playerRecord(b: Bundle, playerId: ID): PlayerRecord | null {
+  const team = b.setup.teams.find((x) => x.players.some((p) => p.id === playerId));
+  if (!team) return null;
+  const total = emptyLine();
+  const passing = { completions: 0, attempts: 0 };
+  const matches: PlayerRecord['matches'] = [];
+  for (const { match, teamIds } of finished(b)) {
+    if (!teamIds.includes(team.id)) continue;
+    const line = matchStats(activePlays(match.plays)).get(playerId) ?? emptyLine();
+    for (const field of Object.keys(total) as (keyof StatLine)[]) total[field] += line[field];
+    const flags = effectiveFlags(b, match);
+    if (match.manual === null && flags.offense) {
+      passing.completions += line.completions;
+      passing.attempts += line.attempts;
+    }
+    const incomplete =
+      match.manual !== null ||
+      (Object.keys(flags) as (keyof StatFlags)[]).some((k) => b.setup.stats[k] && !flags[k]);
+    matches.push({ match, line, incomplete });
+  }
+  return { teamId: team.id, total, passing, matches };
 }

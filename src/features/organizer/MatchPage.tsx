@@ -19,7 +19,7 @@ import { ManualResult } from './ManualResult';
 import { MatchSettings } from './MatchSettings';
 import { NoBundle, PageShell } from './PageShell';
 import { QrCard } from './QrCard';
-import { teamsForLog } from './teamsForLog';
+import { teamsForLog } from '@/features/shared/teamsForLog';
 import { useAction } from './useAction';
 
 export function MatchPage({ api = matchDayApi }: { api?: MatchDayApi }) {

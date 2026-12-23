@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { boardsOf, bracketOf, effectiveClock, effectiveFlags, matchScore, tableOf } from '../bundle';
+import {
+  boardsOf,
+  bracketOf,
+  effectiveClock,
+  effectiveFlags,
+  matchScore,
+  playerRecord,
+  tableOf,
+} from '../bundle';
 import type { Bundle, MatchView } from '../bundle';
 import { defaultSetup } from '../setup';
 import { LEVELS } from '../statLevels';
@@ -110,5 +118,39 @@ describe('effectiveFlags / effectiveClock', () => {
     expect(effectiveClock(b, over)).toEqual(clock);
     expect(effectiveFlags(b, { ...over, live })).toEqual(LEVELS.full);
     expect(effectiveClock(b, { ...over, live })).toEqual(live.clock);
+  });
+});
+
+describe('playerRecord', () => {
+  const miss: Play = { type: 'incomplete', d: 'none', passer: 't1-p', side: 'home', period: 1 };
+  const pass: Play = { type: 'td', r: null, passer: 't1-p', side: 'home', period: 1 };
+
+  it('sums confirmed matches, counting completions only where every attempt was recorded', () => {
+    const full = { ...setup, stats: LEVELS.full };
+    const record = playerRecord(
+      {
+        ...bundle(
+          match('a', 'rr', { plays: rows(pass, miss) }),
+          match('b', 'rr', { statsOverride: LEVELS.basic, plays: rows(pass) }),
+          match('c', 'rr', { manual: { home: 6, away: 0 } }),
+          match('d', 'rr', { status: 'review', plays: rows(pass) }),
+          match('e', 'rr', { homeId: 't3', awayId: 't4' }),
+        ),
+        setup: full,
+      },
+      't1-p',
+    )!;
+    expect(record.teamId).toBe('t1');
+    expect(record.total.passTd).toBe(2);
+    expect(record.passing).toEqual({ completions: 1, attempts: 2 });
+    expect(record.matches.map((m) => [m.match.id, m.incomplete])).toEqual([
+      ['a', false],
+      ['b', true],
+      ['c', true],
+    ]);
+  });
+
+  it('is null for a player on no roster', () => {
+    expect(playerRecord(bundle(), 'nobody')).toBeNull();
   });
 });

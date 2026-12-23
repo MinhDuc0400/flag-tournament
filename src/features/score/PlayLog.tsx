@@ -18,6 +18,8 @@ export interface PlayLogProps {
   /** Regular periods, to label overtime. */
   periods?: number;
   readOnly?: boolean;
+  /** Latest play on top; each row keeps the score after it. */
+  newestFirst?: boolean;
   /** Who started with the ball and at quarterback, for the defaults of a new play. */
   live?: Pick<LiveState, 'first' | 'startQb'>;
   onEdit?: (id: ID, play: Play) => void | Promise<void>;
@@ -39,6 +41,7 @@ export function PlayLog({
   teams,
   periods,
   readOnly,
+  newestFirst,
   live,
   onEdit,
   onRemove,
@@ -149,6 +152,25 @@ export function PlayLog({
     );
   };
 
+  const items = rows.map((row, i) => (
+    <li key={row.id}>
+      {readOnly ? (
+        <div className="flex items-center gap-2 rounded-[10px] bg-soft px-2 py-1.5 text-sm font-semibold">
+          {line(row, i)}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setEditing({ mode: 'edit', id: row.id })}
+          className="flex min-h-[46px] w-full items-center gap-2 rounded-[10px] bg-soft px-2 py-1 text-sm font-semibold"
+        >
+          {line(row, i)}
+        </button>
+      )}
+    </li>
+  ));
+  if (newestFirst) items.reverse();
+
   return (
     <>
       {error}
@@ -158,25 +180,7 @@ export function PlayLog({
         </Button>
       )}
       {rows.length === 0 && <p className="py-2 text-center">{t.score.noPlay}</p>}
-      <ol className="flex flex-col gap-1">
-        {rows.map((row, i) => (
-          <li key={row.id}>
-            {readOnly ? (
-              <div className="flex items-center gap-2 rounded-[10px] bg-soft px-2 py-1.5 text-sm font-semibold">
-                {line(row, i)}
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEditing({ mode: 'edit', id: row.id })}
-                className="flex min-h-[46px] w-full items-center gap-2 rounded-[10px] bg-soft px-2 py-1 text-sm font-semibold"
-              >
-                {line(row, i)}
-              </button>
-            )}
-          </li>
-        ))}
-      </ol>
+      <ol className="flex flex-col gap-1">{items}</ol>
     </>
   );
 }
