@@ -72,16 +72,38 @@ export function defaultSetup(newId: () => ID, today: string): Setup {
 }
 
 export type SetupStep = 'info' | 'teams' | 'format' | 'schedule' | 'clock' | 'points' | 'refs';
+/** Everything `validateSetup` can report; each has a text in `t.setup.issues`. */
+export const SETUP_ISSUE_CODES = [
+  'nameEmpty',
+  'dateInvalid',
+  'teamCount',
+  'teamNameEmpty',
+  'teamNameDuplicate',
+  'colorInvalid',
+  'colorDuplicate',
+  'rosterTooSmall',
+  'rosterTooLarge',
+  'playerNameEmpty',
+  'jerseyEmpty',
+  'jerseyInvalid',
+  'jerseyDuplicate',
+  'qbMultiple',
+  'startTimeInvalid',
+  'slotMinRange',
+  'periodMinRange',
+  'pointsOrder',
+] as const;
+export type SetupIssueCode = (typeof SETUP_ISSUE_CODES)[number];
 export interface SetupIssue {
   step: SetupStep;
-  code: string;
+  code: SetupIssueCode;
   teamId?: ID;
   playerId?: ID;
 }
 
 const TEAM_COUNT = 4;
 const MIN_PLAYERS = 5;
-const MAX_PLAYERS = 15;
+export const MAX_PLAYERS = 15;
 
 function isDate(text: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
@@ -97,7 +119,7 @@ const fold = (name: string): string => name.trim().normalize('NFC').toLocaleLowe
 /** Duplicates are reported on the later occurrence. */
 function teamIssues(teams: SetupTeam[]): SetupIssue[] {
   const issues: SetupIssue[] = [];
-  const add = (code: string, teamId: ID, playerId?: ID): void => {
+  const add = (code: SetupIssueCode, teamId: ID, playerId?: ID): void => {
     issues.push({ step: 'teams', code, teamId, ...(playerId !== undefined && { playerId }) });
   };
   const names = new Set<string>();
@@ -132,7 +154,7 @@ function teamIssues(teams: SetupTeam[]): SetupIssue[] {
 
 export function validateSetup(s: Setup): SetupIssue[] {
   const issues: SetupIssue[] = [];
-  const add = (step: SetupStep, code: string): void => {
+  const add = (step: SetupStep, code: SetupIssueCode): void => {
     issues.push({ step, code });
   };
 

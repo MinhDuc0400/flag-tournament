@@ -1,15 +1,8 @@
 import { createBrowserRouter, Link, type RouteObject } from 'react-router-dom';
+import { HomePage } from '@/features/organizer/HomePage';
 import { ScorePage } from '@/features/score/ScorePage';
+import { SetupPage } from '@/features/setup/SetupPage';
 import { t } from '@/i18n/vi';
-
-function Home() {
-  return (
-    <main className="mx-auto max-w-md p-4">
-      <h1 className="font-display text-4xl font-bold text-turf">{t.app.name}</h1>
-      <p>{t.app.tagline}</p>
-    </main>
-  );
-}
 
 function NotFound() {
   return (
@@ -23,7 +16,8 @@ function NotFound() {
 }
 
 export const routes: RouteObject[] = [
-  { path: '/', element: <Home /> },
+  { path: '/', element: <HomePage /> },
+  { path: '/t/:id/setup/:step', element: <SetupPage /> },
   { path: '/g/:token', element: <ScorePage /> },
   { path: '*', element: <NotFound /> },
 ];

@@ -1,0 +1,181 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SETUP_ISSUE_CODES } from '@/domain/setup';
+import { t } from '@/i18n/vi';
+import { SetupPage } from '../SetupPage';
+import { FakeOrganizer, fullSetup } from './fakes';
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+const s = t.setup;
+
+function show(api: FakeOrganizer, path: string) {
+  const router = createMemoryRouter(
+    [
+      { path: '/', element: <p>trang chủ</p> },
+      { path: '/t/:id', element: <p>trang giải</p> },
+      { path: '/t/:id/setup/:step', element: <SetupPage api={api} /> },
+    ],
+    { initialEntries: [path] },
+  );
+  const view = render(<RouterProvider router={router} future={{ v7_startTransition: true }} />);
+  return { ...view, router };
+}
+
+const change = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const click = async (name: string | RegExp) => {
+  const button = await screen.findByRole('button', { name });
+  await act(async () => {
+    fireEvent.click(button);
+  });
+};
+const teamPath = (api: FakeOrganizer, i = 0) => `/t/t1/setup/teams?team=${api.bundle.setup.teams[i]!.id}`;
+
+describe('setup steps', () => {
+  it('keeps what was entered after leaving in the middle of step 2', async () => {
+    const api = new FakeOrganizer();
+    const first = show(api, teamPath(api));
+    await screen.findByLabelText(s.team.name);
+    change(s.team.name, 'Cá Mập');
+    change(s.team.newJersey, '7');
+    change(s.team.newName, 'Duy');
+    await click(s.team.add);
+    first.unmount();
+    await waitFor(() => expect(api.bundle.setup.teams[0]?.name).toBe('Cá Mập'));
+    show(api, teamPath(api));
+    expect(await screen.findByLabelText(s.team.name)).toHaveValue('Cá Mập');
+    expect(screen.getByLabelText(s.team.nameOf('7'))).toHaveValue('Duy');
+  });
+
+  it('flags a repeated jersey at its row', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    show(api, teamPath(api));
+    await screen.findByLabelText(s.team.name);
+    const jerseys = screen.getAllByLabelText(s.team.jerseyOf, { exact: false });
+    fireEvent.change(jerseys[1]!, { target: { value: '1' } });
+    expect(screen.getByText(s.issues.jerseyDuplicate)).toBeInTheDocument();
+    expect(jerseys[1]).toHaveAttribute('aria-invalid', 'true');
+    expect(jerseys[0]).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('keeps the person when an old player is picked', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    api.persons = [
+      { id: 'old-1', name: 'Huy Cũ' },
+      { id: 'in-1', name: 'Đang Ở Đây' },
+    ];
+    api.bundle.setup.teams[1]!.players[0]!.personId = 'in-1';
+    show(api, teamPath(api));
+    await click(s.team.pickOld);
+    expect(screen.queryByRole('button', { name: 'Đang Ở Đây' })).toBeNull();
+    await click('Huy Cũ');
+    change(s.team.jerseyFor('Huy Cũ'), '44');
+    await click(s.team.addPicked);
+    await waitFor(() =>
+      expect(api.bundle.setup.teams[0]?.players.at(-1)).toMatchObject({
+        personId: 'old-1',
+        name: 'Huy Cũ',
+        jersey: '44',
+      }),
+    );
+  });
+
+  it('does not send a number that is out of range', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    const view = show(api, '/t/t1/setup/schedule');
+    await screen.findByLabelText(s.schedule.slotMin);
+    change(s.schedule.slotMin, '');
+    change(s.schedule.slotMin, '5');
+    expect(screen.getByRole('alert')).toHaveTextContent(t.number.range(10, 180, 40));
+    change(s.schedule.startTime, '09:00');
+    view.unmount();
+    await waitFor(() => expect(api.saves.at(-1)?.setup).toMatchObject({ slotMin: 40, startTime: '09:00' }));
+  });
+
+  it('says when the setup was changed elsewhere and offers to reload', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    show(api, '/t/t1/setup/info');
+    await screen.findByLabelText(s.info.name);
+    api.edit((x) => ({ ...x, name: 'Máy kia' }));
+    change(s.info.name, 'Máy này');
+    expect(await screen.findByText(s.stale)).toBeInTheDocument();
+    expect(screen.getByLabelText(s.info.name)).toBeDisabled();
+    expect(api.bundle.setup.name).toBe('Máy kia');
+    await click(s.reload);
+    await waitFor(() => expect(screen.getByLabelText(s.info.name)).toHaveValue('Máy kia'));
+  });
+
+  it('lists every issue on review, each leading to its step', async () => {
+    const api = new FakeOrganizer();
+    const { router } = show(api, '/t/t1/setup/review');
+    const make = await screen.findByRole('button', { name: s.review.make });
+    expect(make).toBeDisabled();
+    expect(screen.getByRole('button', { name: new RegExp(s.issues.nameEmpty) })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: new RegExp(s.issues.rosterTooSmall) })).toHaveLength(4);
+    await click(new RegExp(`${s.teamN(2)}.*${s.issues.teamNameEmpty}`));
+    expect(router.state.location.pathname).toBe('/t/t1/setup/teams');
+    expect(router.state.location.search).toBe(`?team=${api.bundle.setup.teams[1]!.id}`);
+  });
+
+  it('makes the schedule once there are no issues and goes to the tournament', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    show(api, '/t/t1/setup/review');
+    await click(s.review.make);
+    expect(await screen.findByText('trang giải')).toBeInTheDocument();
+    expect(api.scheduled).toEqual([1]);
+  });
+
+  it('asks before remaking a schedule, and says when it is outdated', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    api.schedule();
+    api.bundle.setup.thirdPlace = true;
+    show(api, '/t/t1/setup/review');
+    expect(await screen.findByText(s.review.outdated)).toBeInTheDocument();
+    await click(s.review.remake);
+    const sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByText(s.review.remakeAsk)).toBeInTheDocument();
+    expect(api.scheduled).toEqual([]);
+    await new Promise((r) => setTimeout(r, 350));
+    await click(t.score.confirm);
+    await waitFor(() => expect(api.scheduled).toEqual([1]));
+  });
+
+  it('locks what cannot change once a match has started', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    const used = api.bundle.setup.teams[0]!.players[0]!;
+    api.schedule('live', [{ type: 'pull', side: 'home', period: 1, d: used.id }]);
+    const { router } = show(api, '/t/t1/setup/format');
+    expect(await screen.findByRole('radio', { name: s.format.names.rr })).toBeDisabled();
+    await act(() => router.navigate(teamPath(api)));
+    expect(screen.getByRole('button', { name: s.team.remove(used.name) })).toBeDisabled();
+    expect(screen.getByRole('button', { name: s.team.remove('Cầu thủ 01') })).toBeEnabled();
+    await act(() => router.navigate('/t/t1/setup/review'));
+    expect(screen.queryByRole('button', { name: s.review.make })).toBeNull();
+    expect(screen.queryByRole('button', { name: s.review.remake })).toBeNull();
+    expect(screen.getByText(s.review.started)).toBeInTheDocument();
+  });
+
+  it('shows the level as custom when the switches match none', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    show(api, '/t/t1/setup/refs');
+    await screen.findByRole('button', { name: t.score.levels.basic, pressed: true });
+    fireEvent.click(screen.getByRole('checkbox', { name: s.refs.flags.sack }));
+    expect(screen.getByText(s.refs.custom)).toBeInTheDocument();
+  });
+
+  it('goes to sign-in when the session is gone', async () => {
+    const api = new FakeOrganizer();
+    api.unauthorized = true;
+    show(api, '/t/t1/setup/info');
+    expect(await screen.findByText('trang chủ')).toBeInTheDocument();
+  });
+
+  it('has a text for every issue code', () => {
+    for (const code of SETUP_ISSUE_CODES) expect(s.issues[code], code).toBeTruthy();
+  });
+});

@@ -22,7 +22,7 @@ function cookieValue(req: Request, name: string): string | null {
   return null;
 }
 
-/** Test-only auth: `POST /api/test/sign-in {id,name,email}` sets cookie `flagt_test_user=<id>`. */
+/** Test-only auth: `POST /api/test/sign-in {id,name,email}` sets cookie `flagt_test_user=<id>`; sign-out clears it. */
 export function createTestAuthPort(db: Db, env: ServerEnv): AuthPort {
   if (!env.testAuth) throw new Error('test auth is disabled');
   return {
@@ -37,6 +37,12 @@ export function createTestAuthPort(db: Db, env: ServerEnv): AuthPort {
     },
     async handle(req) {
       const { pathname } = new URL(req.url);
+      // The cookie is HttpOnly, so only the server can end a test session.
+      if (req.method === 'POST' && pathname === '/api/auth/sign-out') {
+        return json({ success: true }, 200, {
+          'set-cookie': `${TEST_COOKIE}=; Max-Age=0; HttpOnly; Path=/; SameSite=Lax`,
+        });
+      }
       if (req.method !== 'POST' || pathname !== '/api/test/sign-in') return errorResponse('not-found');
       const parsed = SessionUserSchema.safeParse(await req.json().catch(() => null));
       if (!parsed.success) return errorResponse('bad-request');

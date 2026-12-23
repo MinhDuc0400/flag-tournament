@@ -213,18 +213,18 @@ describe('listTournaments', () => {
   it('started khi có trận bắt đầu, finished khi mọi trận đã xong', async () => {
     const b = await scheduled(t);
     const item = { id: b.id, name: b.setup.name, date: b.setup.date };
-    expect(await list()).toEqual([{ ...item, started: false, finished: false }]);
+    expect(await list()).toEqual([{ ...item, started: false, scheduled: true, finished: false }]);
     await setStatus(t, b.matches[0]!.id, 'live');
-    expect(await list()).toEqual([{ ...item, started: true, finished: false }]);
+    expect(await list()).toEqual([{ ...item, started: true, scheduled: true, finished: false }]);
 
     for (const m of b.matches) await setStatus(t, m.id, 'final');
     // A drawn final has no winner, so the tournament is not finished.
-    expect(await list()).toEqual([{ ...item, started: true, finished: false }]);
+    expect(await list()).toEqual([{ ...item, started: true, scheduled: true, finished: false }]);
     const final = b.matches.find((m) => m.stage === 'final')!;
     await t.db
       .update(matches)
       .set({ homeId: b.setup.teams[0]!.id, awayId: b.setup.teams[1]!.id, manual: { home: 6, away: 0 } })
       .where(eq(matches.id, final.id));
-    expect(await list()).toEqual([{ ...item, started: true, finished: true }]);
+    expect(await list()).toEqual([{ ...item, started: true, scheduled: true, finished: true }]);
   });
 });

@@ -9,15 +9,13 @@ import {
   PatchMatchBodySchema,
   PicksBodySchema,
   SaveSetupBodySchema,
-  type OrganizerBundle,
   type PeopleList,
   type SessionUser,
   type TournamentList,
 } from '@/api/contract';
 import { finalRanking } from '@/domain/bracket';
-import { bracketOf, matchScore, tableOf } from '@/domain/bundle';
+import { bracketOf, matchScore, tableOf, usedPlayers } from '@/domain/bundle';
 import { lockedChanges, validateSetup, type Setup } from '@/domain/setup';
-import { activePlays } from '@/domain/play';
 import type { ID } from '@/domain/types';
 import type { Db } from '../db/client';
 import { matches, people, plays, referees, teams, tournaments } from '../db/schema';
@@ -99,22 +97,6 @@ async function writeMatch(
 
 const started = (list: { status: string }[]): boolean => list.some((m) => m.status !== 'scheduled');
 
-function usedPlayers(list: OrganizerBundle['matches']): Set<ID> {
-  const used = new Set<ID>();
-  for (const play of list.flatMap((m) => activePlays(m.plays))) {
-    for (const key of ['r', 'd', 'passer'] as const) {
-      const who = (play as Partial<Record<typeof key, string | null>>)[key];
-      if (who) used.add(who);
-    }
-  }
-  for (const m of list) {
-    for (const qb of Object.values(m.live?.startQb ?? {})) {
-      if (qb) used.add(qb);
-    }
-  }
-  return used;
-}
-
 registerRoutes({
   listTournaments: signedIn(async ({ deps, user }) =>
     deps.db.transaction(async (tx) => {
@@ -130,6 +112,7 @@ registerRoutes({
           name: b.setup.name,
           date: b.setup.date,
           started: started(b.matches),
+          scheduled: b.matches.length > 0,
           finished:
             finalRanking(
               bracketOf(b),

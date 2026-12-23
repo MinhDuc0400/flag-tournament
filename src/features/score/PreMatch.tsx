@@ -9,42 +9,11 @@ import { primeBeep } from '@/lib/beep';
 import { beginMatch } from '@/score/matchStore';
 import { Button } from '@/ui/Button';
 import { ErrorBanner } from '@/ui/ErrorBanner';
-import { Field } from '@/ui/Field';
 import { InAppNotice } from '@/ui/InAppNotice';
 import { Segmented } from '@/ui/Segmented';
 import { Sheet } from '@/ui/Sheet';
+import { ClockFields } from '@/features/shared/ClockFields';
 import { SIDES, teamsOf } from './labels';
-
-function NumberField({
-  label,
-  value,
-  min,
-  max,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (value: number) => void;
-}) {
-  // What is typed may pass through values out of range; only those in range are kept.
-  const [text, setText] = useState(String(value));
-  return (
-    <Field
-      label={label}
-      inputMode="numeric"
-      value={text}
-      onChange={(e) => {
-        const next = e.target.value.replace(/\D/g, '');
-        setText(next);
-        const number = Number(next);
-        if (next !== '' && number >= min && number <= max) onChange(number);
-      }}
-      onBlur={() => setText(String(value))}
-    />
-  );
-}
 
 function ClockSheet({
   clock,
@@ -55,67 +24,10 @@ function ClockSheet({
   onChange: (clock: ClockConfig) => void;
   onClose: () => void;
 }) {
-  const set = (change: Partial<ClockConfig>) => onChange({ ...clock, ...change });
   return (
     <Sheet open title={t.score.clockRules} onClose={onClose}>
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-semibold">{t.score.periods}</span>
-          <Segmented
-            label={t.score.periods}
-            value={clock.periods}
-            options={([1, 2, 3, 4] as const).map((n) => ({ value: n, label: String(n) }))}
-            onChange={(periods) => set({ periods })}
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <NumberField
-            label={t.score.periodMin}
-            value={clock.periodMin}
-            min={1}
-            max={60}
-            onChange={(periodMin) => set({ periodMin })}
-          />
-          <NumberField
-            label={t.score.breakMin}
-            value={clock.breakMin}
-            min={0}
-            max={60}
-            onChange={(breakMin) => set({ breakMin })}
-          />
-        </div>
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          {t.score.clockMode}
-          <select
-            value={clock.mode}
-            onChange={(e) => set({ mode: e.target.value as ClockConfig['mode'] })}
-            className="min-h-[46px] rounded-[10px] border border-ink/30 bg-white px-2 text-base"
-          >
-            {(['running', 'stopLate', 'stopEvery'] as const).map((mode) => (
-              <option key={mode} value={mode}>
-                {t.score.modes[mode]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="grid grid-cols-2 items-end gap-2">
-          {clock.mode === 'stopLate' && (
-            <NumberField
-              label={t.score.lateMin}
-              value={clock.lateMin}
-              min={0}
-              max={60}
-              onChange={(lateMin) => set({ lateMin })}
-            />
-          )}
-          <NumberField
-            label={t.score.timeouts}
-            value={clock.timeouts}
-            min={0}
-            max={9}
-            onChange={(timeouts) => set({ timeouts })}
-          />
-        </div>
+        <ClockFields clock={clock} onChange={onChange} />
         <Button size="lg" variant="primary" onClick={onClose}>
           {t.score.done}
         </Button>

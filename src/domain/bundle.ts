@@ -53,6 +53,23 @@ export function matchScore(m: MatchView): Record<Side, number> {
   return m.manual ?? scoreOf(activePlays(m.plays));
 }
 
+/** Ids of players who have plays or started a match as quarterback: they can no longer be removed. */
+export function usedPlayers(matches: Pick<MatchView, 'plays' | 'live'>[]): Set<ID> {
+  const used = new Set<ID>();
+  for (const play of matches.flatMap((m) => activePlays(m.plays))) {
+    for (const key of ['r', 'd', 'passer'] as const) {
+      const who = (play as Partial<Record<typeof key, string | null>>)[key];
+      if (who) used.add(who);
+    }
+  }
+  for (const m of matches) {
+    for (const qb of Object.values(m.live?.startQb ?? {})) {
+      if (qb) used.add(qb);
+    }
+  }
+  return used;
+}
+
 /** What the scorer started with wins over the match override, which wins over the setup. */
 export function effectiveFlags(b: Bundle, m: MatchView): StatFlags {
   return m.live?.stats ?? m.statsOverride ?? b.setup.stats;

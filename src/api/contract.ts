@@ -251,6 +251,8 @@ export const TournamentItemSchema = z.object({
   name: z.string(),
   date: z.string(),
   started: z.boolean(),
+  /** A schedule has been made. */
+  scheduled: z.boolean(),
   finished: z.boolean(),
 });
 export type TournamentItem = z.infer<typeof TournamentItemSchema>;

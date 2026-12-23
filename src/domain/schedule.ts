@@ -111,3 +111,24 @@ export function refConflicts(
   }
   return [...booked.values()].filter((b) => b.matchIds.length > 1);
 }
+
+function sameSlot(a: SlotRef, b: SlotRef): boolean {
+  if (a.kind === 'team') return b.kind === 'team' && a.teamId === b.teamId;
+  if (a.kind === 'rank') return b.kind === 'rank' && a.rank === b.rank;
+  return b.kind === a.kind && a.matchKey === b.matchKey;
+}
+
+/**
+ * Whether the existing matches are no longer the ones this setup would give (format, third place or seeds
+ * changed since). Times, fields and order are left out: the organizer edits those per match.
+ */
+export function scheduleOutdated(s: Setup, matches: Pick<MatchSeed, 'key' | 'home' | 'away'>[]): boolean {
+  if (matches.length === 0) return false;
+  const expected = buildSchedule(s);
+  if (expected.length !== matches.length) return true;
+  const byKey = new Map(matches.map((m) => [m.key, m]));
+  return expected.some((seed) => {
+    const match = byKey.get(seed.key);
+    return !match || !sameSlot(seed.home, match.home) || !sameSlot(seed.away, match.away);
+  });
+}

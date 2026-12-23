@@ -121,6 +121,12 @@ describe('request guards', () => {
 });
 
 describe('test sign-in gate', () => {
+  it('sign-out clears the test cookie', async () => {
+    const res = await call(t.app, 'POST', '/api/auth/sign-out', { user: alice, body: {} });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('set-cookie')).toContain('flagt_test_user=; Max-Age=0');
+  });
+
   const base = {
     FLAGT_TEST_AUTH: '1',
     BETTER_AUTH_SECRET: 'x'.repeat(32),

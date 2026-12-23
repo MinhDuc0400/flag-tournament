@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSchedule, refConflicts, type MatchSeed, type SlotRef } from '../schedule';
+import { buildSchedule, refConflicts, scheduleOutdated, type MatchSeed, type SlotRef } from '../schedule';
 import { defaultSetup, type Setup } from '../setup';
 
 function setup(patch: Partial<Setup> = {}): Setup {
@@ -103,5 +103,40 @@ describe('refConflicts', () => {
 
   it('ignores empty slots and two roles in one match', () => {
     expect(refConflicts([m('1', 1, 'x', 'x'), m('2', 1, null, null), m('3', 2, 'x', null)])).toEqual([]);
+  });
+});
+
+describe('scheduleOutdated', () => {
+  const setup = (): Setup =>
+    defaultSetup(
+      (
+        (n) => () =>
+          `t${++n}`
+      )(0),
+      '2026-12-24',
+    );
+
+  it('is false for the schedule just built, whatever the order or times of its matches', () => {
+    const s = setup();
+    const matches = buildSchedule(s).map((m) => ({ ...m, startTime: '23:00', ord: 0 }));
+    expect(scheduleOutdated(s, matches.reverse())).toBe(false);
+  });
+
+  it.each<[string, Partial<Setup>]>([
+    ['format', { format: 'semiFinal' }],
+    ['third place', { thirdPlace: true }],
+    ['rr only', { format: 'rr' }],
+  ])('is true after a change of %s', (_, change) => {
+    const s = setup();
+    expect(scheduleOutdated({ ...s, ...change }, buildSchedule(s))).toBe(true);
+  });
+
+  it('is true after the seeds are reordered', () => {
+    const s = setup();
+    expect(scheduleOutdated({ ...s, teams: [...s.teams].reverse() }, buildSchedule(s))).toBe(true);
+  });
+
+  it('is false when there is no schedule', () => {
+    expect(scheduleOutdated(setup(), [])).toBe(false);
   });
 });
