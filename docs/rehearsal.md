@@ -23,8 +23,9 @@ Ghi lại: iPhone ______ (iOS ___), Android ______ (Android ___).
 - [ ] Quét mã QR bằng **camera** của máy. Mong đợi: mở đúng trận trong Safari / Chrome.
 - [ ] Gửi link một trận chưa bắt đầu qua **Zalo**, mở ngay trong Zalo. Mong đợi: thấy "Trình duyệt này có thể làm mất
       dữ liệu. Mở link bằng Safari hoặc Chrome."
-- [ ] Làm lại với **Messenger**. Mong đợi: thấy cùng lời nhắc.
-- [ ] Sau đó mở chính link đó bằng Safari / Chrome. Mong đợi: "Máy khác đang ghi trận này" (vì trình duyệt trong chat đã
+- [ ] Làm lại với **Messenger**, dùng link của **một trận khác chưa mở lần nào** (link vừa thử đã bị Zalo nhận). Mong đợi:
+      thấy cùng lời nhắc.
+- [ ] Sau đó mở link đã thử trong Zalo bằng Safari / Chrome. Mong đợi: "Máy khác đang ghi trận này" (vì trình duyệt trong chat đã
       nhận trận), bấm **Ghi tiếp trên máy này** là ghi được.
 
 ## C. Ghi trận

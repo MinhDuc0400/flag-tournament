@@ -19,9 +19,15 @@ gian. Không dán giá trị bí mật vào repo hay vào chat.
 ## 1. Đưa code lên GitHub
 
 1. Trên GitHub, tạo repo mới, chọn **Private**, để trống (không thêm README).
-2. Trong thư mục dự án, chạy lần lượt (nhánh `main` chưa có code app nên phải gộp `feat/mvp` vào):
+2. Mở **Terminal** (bấm `Cmd + Space`, gõ `Terminal`, Enter).
+3. Đăng nhập GitHub. Mật khẩu tài khoản không dùng để push được. Chạy `gh auth login`, chọn **GitHub.com**, **HTTPS**,
+   đồng ý dùng cho Git, rồi **Login with a web browser** và làm theo trên trình duyệt. Nếu báo không có lệnh `gh`, cài từ
+   cli.github.com trước.
+4. Chạy lần lượt (nhánh `main` chưa có code app nên phải gộp `feat/mvp` vào). Ở bước sau dùng địa chỉ repo dạng
+   `https://github.com/...`:
 
 ```bash
+cd /Users/ducnguyen/code/flag-tournament
 git checkout main
 git merge feat/mvp
 git remote add origin <địa chỉ repo vừa tạo>
@@ -30,7 +36,8 @@ git push -u origin main
 
 ## 2. Tạo database Neon
 
-1. Vào neon.com, tạo **project mới** (không dùng database của Flagbook).
+1. Vào neon.com, tạo **project mới** (không dùng database của Flagbook). Region chọn **Singapore**
+   (AWS `ap-southeast-1`): `vercel.json` cho API chạy ở Singapore (`sin1`), database ở gần thì app phản hồi nhanh.
 2. Bấm **Connect**, bật **Connection pooling**, chép connection string. Đó là `DATABASE_URL`.
 
 ## 3. Tạo `BETTER_AUTH_SECRET`
@@ -42,7 +49,8 @@ git push -u origin main
 
 1. Vercel, **Add New → Project**, chọn repo ở bước 1. Để nguyên cài đặt build (repo đã có `vercel.json`).
 2. Ở **Environment Variables**, thêm `DATABASE_URL` và `BETTER_AUTH_SECRET`. Phải có `DATABASE_URL` ngay lần này,
-   vì build production tạo bảng trong database và sẽ lỗi nếu thiếu.
+   vì build production tạo bảng trong database và sẽ lỗi nếu thiếu. Nếu ô này cho chọn môi trường, chỉ chọn
+   **Production**.
 3. Bấm **Deploy**, đợi xong. Log build có dòng `migrations applied`.
 
 ## 5. Lấy domain
@@ -63,7 +71,8 @@ git push -u origin main
 ## 7. Thêm ba biến còn lại, deploy lại
 
 1. Vercel, **Settings → Environment Variables**: thêm `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
-2. Đặt cả năm biến **chỉ cho Production** (bỏ chọn Preview và Development).
+2. Đặt ba biến mới **chỉ cho Production** (bỏ chọn Preview và Development). Sau đó **Edit** cả `DATABASE_URL` và
+   `BETTER_AUTH_SECRET` đã thêm ở bước 4, cũng chỉ để **Production**.
 3. **Deployments** → deployment mới nhất → **⋯ → Redeploy**. Đổi biến xong phải deploy lại mới có tác dụng.
 
 ## 8. Kiểm tra sau deploy
@@ -77,7 +86,7 @@ Làm trên `https://<domain>`, không dùng địa chỉ riêng của từng dep
 4. Bấm **Tạo giải mới**, đặt tên "Thử ...". Nhập 4 đội, mỗi đội 5 người (dùng **Dán danh sách** cho nhanh). Ở bước
    **Xem lại**, bấm **Tạo lịch**. Hiện app chưa xóa được giải, nên giải thử sẽ còn trong danh sách.
 5. Mở một trận, lấy **Link cho tài biên**, mở trên điện thoại, bấm **Bắt đầu**, ghi 2 play.
-6. Đợi khoảng 10 giây. Bật chế độ máy bay, ghi 1 play, **tải lại trang**. Trận và 3 play còn đủ. Tắt chế độ máy bay,
+6. Đợi khoảng 10 giây. Bật chế độ máy bay, ghi 1 play, **tải lại trang**. Trận mở lại; **chạm vào tỉ số** để mở danh sách play, thấy đủ 3 play. Đóng danh sách, tắt chế độ máy bay,
    thấy **Đã gửi hết**.
 7. Tab **Chia sẻ**, lấy **Trang chỉ xem**, mở trong cửa sổ ẩn danh. Thấy trận đang đá, không phải đăng nhập.
 8. Kiểm tra header chặn máy tìm kiếm. Hai lệnh đều phải in ra `x-robots-tag: noindex`:
@@ -118,7 +127,8 @@ Mã bí mật nằm ngay trong địa chỉ (`/g/<mã>`, `/api/score/<mã>`), n�
 link trang chỉ xem cũng vậy. Ai vào được project Vercel đều đọc được.
 
 - Không chụp màn hình log rồi gửi đi.
-- Nghi lộ link: mở trận, bấm **Tạo link mới**. Link và mã QR cũ hết hiệu lực.
+- Nghi lộ link tài biên: mở trận, bấm **Tạo link mới**. Link và mã QR tài biên cũ hết hiệu lực.
+- Nút này **chỉ** đổi link tài biên. Link trang chỉ xem hiện chưa đổi được trong app.
 
 ## Quay lại bản cũ (rollback)
 
