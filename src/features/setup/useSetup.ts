@@ -10,16 +10,7 @@ import type { ID } from '@/domain/types';
 import { validateSetup, type LockedChange, type Setup, type SetupIssue } from '@/domain/setup';
 import { normalizeFlags } from '@/domain/statLevels';
 import { organizerApi, type OrganizerApi } from '@/features/organizer/api';
-import {
-  digest,
-  draftKey,
-  isOurs,
-  mergePersonIds,
-  readDraft,
-  readDrafts,
-  revertLocked,
-  writeDraft,
-} from './draft';
+import { digest, draftKey, isOurs, mergePersonIds, readDrafts, revertLocked, writeDraft } from './draft';
 
 export const SAVE_DELAY_MS = 600;
 export const RETRY_MS = 5000;
@@ -57,8 +48,6 @@ class SetupSession {
   /** Saves wait for a schedule being made, whose reply would otherwise put an older revision back. */
   private making: Promise<void> | null = null;
   private readonly key: string;
-  /** The draft of an earlier page that was taken over, removed once saved unless it has changed since. */
-  private adopted: { key: string; mark: string } | null = null;
   private staleKeys: string[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running: Promise<boolean> | null = null;
@@ -121,7 +110,6 @@ class SetupSession {
     let saveState: SaveState = 'saved';
     this.version = this.saved = 0;
     this.sent = [];
-    this.adopted = null;
     this.staleKeys = [];
     const held = digest(bundle.setup);
     const drafts = readDrafts(this.id).filter(({ key, draft }) => {
@@ -136,7 +124,6 @@ class SetupSession {
     if (mine) {
       setup = mergePersonIds(mine.draft.setup, bundle.setup);
       this.sent = mine.draft.sent;
-      if (mine.key !== this.key) this.adopted = { key: mine.key, mark: digest(mine.draft.setup) };
       this.version = 1;
       saveState = 'saving';
     } else if (drafts.length > 0) {
@@ -144,6 +131,8 @@ class SetupSession {
       saveState = 'stale';
     }
     this.set({ load: 'ready', bundle, setup, saveState, rejected: null });
+    // A draft taken over moves to this page's key at once: one left behind would later look stale.
+    if (mine && mine.key !== this.key && this.keep()) writeDraft(mine.key, null);
     if (saveState === 'saving') this.schedule(SAVE_DELAY_MS);
   }
 
@@ -157,9 +146,7 @@ class SetupSession {
   /** Drops what this device has not saved and takes the server's setup. */
   reload = (): void => {
     clearTimeout(this.timer);
-    for (const key of [this.key, this.adopted?.key, ...this.staleKeys]) {
-      if (key) writeDraft(key, null);
-    }
+    for (const key of [this.key, ...this.staleKeys]) writeDraft(key, null);
     void this.load();
   };
 
@@ -178,19 +165,13 @@ class SetupSession {
     this.schedule(SAVE_DELAY_MS);
   };
 
-  private keep(): void {
+  /** Writes this page's draft, or removes it when nothing is unsaved. True when storage now says so. */
+  private keep(): boolean {
     const { bundle, setup } = this.state;
-    if (!bundle || !setup) return;
-    if (this.version !== this.saved) {
-      const draft = { rev: bundle.rev, base: bundle.setup, setup, sent: this.sent, at: Date.now() };
-      writeDraft(this.key, draft);
-      return;
-    }
-    writeDraft(this.key, null);
-    if (!this.adopted) return;
-    const other = readDraft(this.adopted.key);
-    if (other && digest(other.setup) === this.adopted.mark) writeDraft(this.adopted.key, null);
-    this.adopted = null;
+    if (!bundle || !setup) return false;
+    const unsaved = this.version !== this.saved;
+    const draft = { rev: bundle.rev, base: bundle.setup, setup, sent: this.sent, at: Date.now() };
+    return writeDraft(this.key, unsaved ? draft : null);
   }
 
   private schedule(delay: number): void {

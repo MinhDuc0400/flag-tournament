@@ -29,7 +29,7 @@ const DraftSchema: z.ZodType<Draft> = z.object({
 const prefix = (id: string) => `flagt.draft.${id}.`;
 export const draftKey = (id: string, owner: string): string => prefix(id) + owner;
 
-export function readDraft(key: string): Draft | null {
+function readDraft(key: string): Draft | null {
   try {
     const text = localStorage.getItem(key);
     if (text === null) return null;
@@ -60,12 +60,14 @@ export function readDrafts(id: string): { key: string; draft: Draft }[] {
 }
 
 /** Storage can be full or blocked; editing goes on, only the closed-tab safety net is lost. */
-export function writeDraft(key: string, draft: Draft | null): void {
+export function writeDraft(key: string, draft: Draft | null): boolean {
   try {
     if (draft) localStorage.setItem(key, JSON.stringify(draft));
     else localStorage.removeItem(key);
+    return true;
   } catch (err) {
     console.warn('could not keep the draft on this device', err);
+    return false;
   }
 }
 

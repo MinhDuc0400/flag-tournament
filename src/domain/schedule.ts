@@ -124,12 +124,11 @@ function sameSlot(a: SlotRef, b: SlotRef): boolean {
  */
 export function scheduleOutdated(
   s: Setup,
-  matches: Pick<MatchSeed, 'key' | 'home' | 'away' | 'field' | 'round'>[],
+  matches: Pick<MatchSeed, 'key' | 'home' | 'away' | 'field'>[],
 ): boolean {
   if (matches.length === 0) return false;
   if (s.fields === 1 && matches.some((m) => m.field === 2)) return true;
-  // One match a round: it was made for a single field.
-  if (s.fields === 2 && new Set(matches.map((m) => m.round)).size === matches.length) return true;
+  if (s.fields === 2 && matches.every((m) => m.field === 1)) return true;
   const expected = buildSchedule(s);
   if (expected.length !== matches.length) return true;
   const byKey = new Map(matches.map((m) => [m.key, m]));

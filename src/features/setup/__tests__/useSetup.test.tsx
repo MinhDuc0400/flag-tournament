@@ -295,4 +295,26 @@ describe('useSetup', () => {
     expect(drafts).toHaveLength(1);
     expect(drafts[0]).toContain('Tab kia');
   });
+
+  it('leaves no draft behind after being passed from page to page', async () => {
+    const api = new FakeOrganizer();
+    api.failSaves = true;
+    for (const name of ['Trang 1', 'Trang 2']) {
+      const page = await open(api);
+      await page.type(named(name));
+      await wait(600);
+      page.unmount();
+      await wait(100);
+    }
+    api.failSaves = false;
+    const third = await open(api);
+    await wait(600);
+    third.unmount();
+    await wait();
+    expect(api.bundle.setup.name).toBe('Trang 2');
+    const fourth = await open(api);
+    expect(fourth.state().saveState).toBe('saved');
+    expect(fourth.state().setup?.name).toBe('Trang 2');
+    expect(localStorage.length).toBe(0);
+  });
 });

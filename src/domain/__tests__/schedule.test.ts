@@ -145,6 +145,12 @@ describe('scheduleOutdated', () => {
     expect(scheduleOutdated({ ...s, fields: was }, buildSchedule({ ...s, fields: was }))).toBe(false);
   });
 
+  it('stays false when rounds of a two field schedule are edited match by match', () => {
+    const s = setup();
+    const matches = buildSchedule(s).map((m, i) => ({ ...m, round: i + 1 }));
+    expect(scheduleOutdated(s, matches)).toBe(false);
+  });
+
   it('is false when there is no schedule', () => {
     expect(scheduleOutdated(setup(), [])).toBe(false);
   });

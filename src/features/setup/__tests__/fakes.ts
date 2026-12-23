@@ -36,6 +36,8 @@ export function fullSetup(): Setup {
 export class FakeOrganizer implements OrganizerApi {
   bundle: OrganizerBundle;
   offline = false;
+  /** Reading works, saving does not. */
+  failSaves = false;
   /** The next save is stored but its reply is lost. */
   dropReply = false;
   unauthorized = false;
@@ -112,6 +114,7 @@ export class FakeOrganizer implements OrganizerApi {
 
   async save(_id: string, rev: number, setup: Setup) {
     this.check();
+    if (this.failSaves) throw new NetworkError();
     this.saves.push({ rev, setup: structuredClone(setup) });
     if (this.gate) await this.gate;
     this.check();
