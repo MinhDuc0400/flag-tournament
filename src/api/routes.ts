@@ -17,5 +17,6 @@ export const API = {
   clearManual: 'DELETE /api/matches/:id/manual',
   editPlays: 'PUT /api/matches/:id/plays',
   setPicks: 'POST /api/tournaments/:id/picks',
+  publicBundle: 'GET /api/public/:slug',
 } as const;
 // Status codes: 200 ok, 201 created, 204 no body; errors use ApiError (server/http/respond.ts).

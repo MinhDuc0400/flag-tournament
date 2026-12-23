@@ -24,7 +24,7 @@ import { matches, people, plays, referees, teams, tournaments } from '../db/sche
 import { registerRoutes, type Handler, type HandlerCtx } from '../http/app';
 import { requireUser } from '../http/guards';
 import { errorResponse, json } from '../http/respond';
-import { bundleById, loadBundle, loadBundles, type TournamentRow } from './bundle';
+import { bundleById, loadBundle, loadBundles, SNAPSHOT, type TournamentRow } from './bundle';
 import {
   playersOfMatch,
   playsAllowed,
@@ -34,10 +34,8 @@ import {
   replaceToken,
   updateMatch,
 } from './matches';
+import { publicBundle } from './publicBundle';
 import { idsAllowed, insertTournament, lockTournament, touch, writeSetup } from './setupRepo';
-
-/** One snapshot for all the queries of a bundle, so it matches its `rev`. */
-const SNAPSHOT = { isolationLevel: 'repeatable read', accessMode: 'read only' } as const;
 
 type Authed = HandlerCtx & { user: SessionUser };
 
@@ -296,6 +294,9 @@ registerRoutes({
       await refreshPairings(tx, row.id);
     });
   }),
+
+  publicBundle: ({ req, params, deps }) =>
+    publicBundle(deps.db, params.slug ?? '', req.headers.get('if-none-match')),
 
   listPeople: signedIn(async ({ deps, user }) => {
     const items = await deps.db

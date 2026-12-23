@@ -48,6 +48,8 @@ const PUBLIC_ROUTES: ReadonlySet<RouteKey> = new Set<RouteKey>([
   'scorePeek',
   'scoreClaim',
   'scorePush',
+  // So is the view link; it only reads.
+  'publicBundle',
 ]);
 
 interface Compiled {

@@ -229,6 +229,7 @@ const bundleShape = {
   picks: z.array(z.array(IdSchema)),
   matches: z.array(MatchViewSchema),
 };
+/** Also what `GET /api/public/:slug` returns, with every `personId` null. */
 export const BundleSchema: z.ZodType<Bundle> = z.object(bundleShape);
 
 export interface OrganizerBundle extends Bundle {

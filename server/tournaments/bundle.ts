@@ -4,6 +4,9 @@ import type { MatchView, OrganizerBundle } from '@/api/contract';
 import type { Db } from '../db/client';
 import { matches, plays, referees, roster, teams, tournaments } from '../db/schema';
 
+/** One snapshot for all the queries of a bundle, so it matches its `rev`. */
+export const SNAPSHOT = { isolationLevel: 'repeatable read', accessMode: 'read only' } as const;
+
 export type TournamentRow = typeof tournaments.$inferSelect;
 type MatchRow = typeof matches.$inferSelect;
 type PlayRecord = typeof plays.$inferSelect;
