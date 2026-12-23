@@ -1,5 +1,5 @@
 /** `/t/:id`: the day of the tournament. */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { OrganizerBundle, TournamentAction } from '@/api/contract';
 import { pairingConflicts } from '@/domain/bracket';
@@ -7,7 +7,7 @@ import { bracketOf, tableOf } from '@/domain/bundle';
 import { refConflicts, scheduleOutdated } from '@/domain/schedule';
 import { t } from '@/i18n/vi';
 import { Champion } from '@/features/shared/Champion';
-import { isFinished } from '@/features/shared/isFinished';
+import { isFinished } from '@/domain/bundle';
 import { matchName } from '@/features/shared/labels';
 import { Leaderboards } from '@/features/shared/Leaderboards';
 import { MatchCard } from '@/features/shared/MatchCard';
@@ -132,6 +132,15 @@ function Day({ id, api }: { id: string; api: MatchDayApi }) {
   // Sent here by a setup screen whose change was refused.
   const refused = (useLocation().state as { readOnly?: boolean } | null)?.readOnly === true;
 
+  /** False once this page has been left. */
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+
   if (!bundle) return <NoBundle error={error} notFound={t.day.notFound} retry={() => void reload()} />;
 
   const scheduled = bundle.matches.length > 0;
@@ -140,8 +149,8 @@ function Day({ id, api }: { id: string; api: MatchDayApi }) {
     void action.run(async () => {
       const reply = await api.setState(bundle.id, next);
       // A deleted tournament is left behind: it is now under "deleted" on the home page.
-      if (next === 'delete') navigate('/');
-      else put(reply);
+      if (next !== 'delete') put(reply);
+      else if (here.current) navigate('/');
     });
   return (
     <PageShell back="/" label={t.setup.list}>
@@ -161,10 +170,13 @@ function Day({ id, api }: { id: string; api: MatchDayApi }) {
           {bundle.state === 'deleted' ? t.state.restore : t.state.unarchive}
         </Button>
       </StateBanner>
-      {refused && <ErrorBanner>{t.state.readOnly}</ErrorBanner>}
+      {/* What says nothing can be changed goes once the tournament is back. */}
+      {refused && !active && <ErrorBanner>{t.state.readOnly}</ErrorBanner>}
       <Champion bundle={bundle} />
       <Warnings bundle={bundle} />
-      {action.error && <ErrorBanner>{action.error}</ErrorBanner>}
+      {action.error && !(active && action.error === t.state.readOnly) && (
+        <ErrorBanner>{action.error}</ErrorBanner>
+      )}
       {active && (
         <TieBreak
           bundle={bundle}

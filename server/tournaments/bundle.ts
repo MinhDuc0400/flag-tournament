@@ -1,8 +1,6 @@
 /** Reads tournaments into bundles with a fixed number of queries, however many matches there are. */
 import { asc, eq, inArray } from 'drizzle-orm';
 import type { MatchView, OrganizerBundle, TournamentState } from '@/api/contract';
-import { finalRanking } from '@/domain/bracket';
-import { bracketOf, tableOf } from '@/domain/bundle';
 import type { Db } from '../db/client';
 import { matches, plays, referees, roster, teams, tournaments } from '../db/schema';
 
@@ -15,14 +13,6 @@ type PlayRecord = typeof plays.$inferSelect;
 
 export const stateOf = (row: TournamentRow): TournamentState =>
   row.deletedAt ? 'deleted' : row.archivedAt ? 'archived' : 'active';
-
-/** Whether there is a final ranking. */
-export const isFinished = (bundle: OrganizerBundle): boolean =>
-  finalRanking(
-    bracketOf(bundle),
-    tableOf(bundle),
-    bundle.setup.teams.map((team) => team.id),
-  ) !== null;
 
 function matchView(row: MatchRow, rows: PlayRecord[]): MatchView {
   return {

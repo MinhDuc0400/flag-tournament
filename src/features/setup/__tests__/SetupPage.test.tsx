@@ -11,6 +11,8 @@ import { FakeOrganizer, fullSetup } from './fakes';
 beforeEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
+  // jsdom has none; every step change scrolls up.
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 
 const s = t.setup;
@@ -260,26 +262,95 @@ describe('a tournament put away', () => {
     expect(readDrafts('t1')).toEqual([]);
   });
 
-  it('does not send what was typed while the delete is on its way', async () => {
-    const api = new FakeOrganizer(fullSetup());
-    const view = show(api, '/t/t1/setup/review');
+  /** Holds the delete until `release` is called. */
+  function gateDelete(api: FakeOrganizer) {
     let release = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));
     const real = api.setState.bind(api);
-    api.setState = async (id, action) => {
+    const setState = vi.fn(async (...args: Parameters<typeof real>) => {
       await gate;
-      return real(id, action);
-    };
+      return real(...args);
+    });
+    api.setState = setState;
+    return { setState, release: () => act(async () => release()) };
+  }
+  const go = (view: ReturnType<typeof show>, path: string) =>
+    act(async () => {
+      await view.router.navigate(path);
+    });
+
+  it('does not send what was typed while the delete is on its way', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    const view = show(api, '/t/t1/setup/review');
+    const { release } = gateDelete(api);
     await click(t.state.delete);
     await confirm();
-    await act(async () => {
-      await view.router.navigate('/t/t1/setup/info');
-    });
+    await go(view, '/t/t1/setup/info');
     change(await screenLabel(s.info.name), 'Muộn');
-    await act(async () => release());
+    // Changing step sends what is typed at once, unless a delete holds it.
+    await go(view, '/t/t1/setup/teams');
+    expect(api.saves).toEqual([]);
+    await release();
     view.unmount();
     expect(api.saves).toEqual([]);
     expect(readDrafts('t1')).toEqual([]);
+  });
+
+  it('deletes only after the save on its way has arrived', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    const view = show(api, '/t/t1/setup/info');
+    const arrive = api.hold();
+    const { setState, release } = gateDelete(api);
+    change(await screenLabel(s.info.name), 'Tên mới');
+    await go(view, '/t/t1/setup/review');
+    expect(api.saves).toHaveLength(1);
+    await click(t.state.delete);
+    await confirm();
+    expect(setState).not.toHaveBeenCalled();
+    await act(async () => arrive());
+    expect(setState).toHaveBeenCalledTimes(1);
+    await release();
+    expect(api.bundle.setup.name).toBe('Tên mới');
+  });
+
+  it('keeps what could not be sent before deleting, for after a restore', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    const view = show(api, '/t/t1/setup/info');
+    api.failSaves = true;
+    change(await screenLabel(s.info.name), 'Chưa gửi');
+    await go(view, '/t/t1/setup/review');
+    await click(t.state.delete);
+    await confirm();
+    expect(api.bundle.state).toBe('deleted');
+    view.unmount();
+    expect(readDrafts('t1').map((d) => d.draft.setup.name)).toEqual(['Chưa gửi']);
+
+    api.failSaves = false;
+    await api.setState('t1', 'restore');
+    show(api, '/t/t1/setup/info');
+    expect(await screen.findByLabelText(s.info.name)).toHaveValue('Chưa gửi');
+  });
+
+  it.each(['make', 'remake'] as const)('cannot %s the schedule while deleting', async (which) => {
+    const api = new FakeOrganizer(fullSetup());
+    if (which === 'remake') api.schedule();
+    show(api, '/t/t1/setup/review');
+    const { release } = gateDelete(api);
+    await click(t.state.delete);
+    await confirm();
+    expect(screen.getByRole('button', { name: s.review[which] })).toBeDisabled();
+    await release();
+  });
+
+  it('does not pull the user home once they have left setup', async () => {
+    const api = new FakeOrganizer(fullSetup());
+    const view = show(api, '/t/t1/setup/review');
+    const { release } = gateDelete(api);
+    await click(t.state.delete);
+    await confirm();
+    await go(view, '/t/t1');
+    await release();
+    expect(view.router.state.location.pathname).toBe('/t/t1');
   });
 
   it('stays and says so when the delete cannot be sent', async () => {

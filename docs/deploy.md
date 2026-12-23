@@ -84,8 +84,7 @@ Làm trên `https://<domain>`, không dùng địa chỉ riêng của từng dep
    minh database, bước 3 và 4 mới chứng minh.
 3. Đăng nhập Google.
 4. Bấm **Tạo giải mới**, đặt tên "Thử ...". Nhập 4 đội, mỗi đội 5 người (dùng **Dán danh sách** cho nhanh). Ở bước
-   **Xem lại**, bấm **Tạo lịch**. Kiểm tra xong thì bấm **Xóa giải** ở cuối trang giải: giải thử chuyển vào mục **Đã xóa**
-   và khôi phục lại được (app không xóa vĩnh viễn).
+   **Xem lại**, bấm **Tạo lịch**.
 5. Mở một trận, lấy **Link cho tài biên**, mở trên điện thoại, bấm **Bắt đầu**, ghi 2 play.
 6. Đợi khoảng 10 giây. Bật chế độ máy bay, ghi 1 play, **tải lại trang**. Trận mở lại; **chạm vào tỉ số** để mở danh sách play, thấy đủ 3 play. Đóng danh sách, tắt chế độ máy bay,
    thấy **Đã gửi hết**.
@@ -96,6 +95,9 @@ Làm trên `https://<domain>`, không dùng địa chỉ riêng của từng dep
 curl -sI https://<domain>/v/abc | grep -i x-robots-tag
 curl -sI https://<domain>/g/abc | grep -i x-robots-tag
 ```
+
+9. Kiểm tra xong hết thì bấm **Xóa giải** ở cuối trang giải thử: giải chuyển vào mục **Đã xóa** và khôi phục lại được
+   (app không xóa vĩnh viễn).
 
 Sau đó chạy thử theo [rehearsal.md](rehearsal.md).
 

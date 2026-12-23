@@ -1,6 +1,6 @@
 /** Everything the client and server compute from one tournament's data. */
 import { t } from '../i18n/vi';
-import type { BracketMatch } from './bracket';
+import { finalRanking, type BracketMatch } from './bracket';
 import { activePlays, scoreOf } from './play';
 import type { SlotRef } from './schedule';
 import type { Setup } from './setup';
@@ -194,3 +194,11 @@ export function playerRecord(b: Bundle, playerId: ID): PlayerRecord | null {
   }
   return { teamId: team.id, player, total, offense, matches };
 }
+
+/** There is a final ranking: what a tournament needs before it can be archived. */
+export const isFinished = (b: Bundle): boolean =>
+  finalRanking(
+    bracketOf(b),
+    tableOf(b),
+    b.setup.teams.map((team) => team.id),
+  ) !== null;

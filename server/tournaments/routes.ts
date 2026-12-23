@@ -15,7 +15,7 @@ import {
   type TournamentAction,
   type TournamentList,
 } from '@/api/contract';
-import { matchScore, usedPlayers } from '@/domain/bundle';
+import { isFinished, matchScore, usedPlayers } from '@/domain/bundle';
 import { lockedChanges, validateSetup, type Setup } from '@/domain/setup';
 import type { ID } from '@/domain/types';
 import type { Db } from '../db/client';
@@ -23,15 +23,7 @@ import { matches, people, plays, referees, teams, tournaments } from '../db/sche
 import { registerRoutes, type Handler, type HandlerCtx } from '../http/app';
 import { requireUser } from '../http/guards';
 import { errorResponse, json } from '../http/respond';
-import {
-  bundleById,
-  isFinished,
-  loadBundle,
-  loadBundles,
-  SNAPSHOT,
-  stateOf,
-  type TournamentRow,
-} from './bundle';
+import { bundleById, loadBundle, loadBundles, SNAPSHOT, stateOf, type TournamentRow } from './bundle';
 import {
   playersOfMatch,
   refreshPairings,

@@ -25,6 +25,7 @@ export function StepReview({
   /** The setup cannot be saved right now, so no schedule can be made from it. */
   blocked: boolean;
   makeSchedule: (seen: string[]) => Promise<ScheduleRefusal | null>;
+  /** Deletes the tournament and leaves setup. */
   remove: () => Promise<void>;
 }) {
   const navigate = useNavigate();
@@ -138,7 +139,12 @@ export function StepReview({
           )}
           {refusal === 'failed' && <ErrorBanner>{t.setup.review.failed}</ErrorBanner>}
           {refusal === 'changed' && <ErrorBanner>{t.setup.review.changed}</ErrorBanner>}
-          <Button size="lg" variant="primary" disabled={issues.length > 0 || blocked || busy} onClick={press}>
+          <Button
+            size="lg"
+            variant="primary"
+            disabled={issues.length > 0 || blocked || busy || deletion.busy}
+            onClick={press}
+          >
             {made ? t.setup.review.remake : t.setup.review.make}
           </Button>
         </>
@@ -148,12 +154,7 @@ export function StepReview({
       <DeleteTournament
         bundle={bundle}
         busy={busy || deletion.busy}
-        onDelete={() =>
-          void deletion.run(async () => {
-            await remove();
-            navigate('/');
-          })
-        }
+        onDelete={() => void deletion.run(remove)}
       />
       {asking && (
         <ConfirmSheet

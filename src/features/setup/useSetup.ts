@@ -322,10 +322,11 @@ class SetupSession {
 
   /**
    * Deletes the tournament. What is typed is sent first, so that restoring brings it back too; after that
-   * nothing more is sent, and this page's drafts go. Throws when the server did not take the delete.
+   * nothing more is sent. This device's drafts go only if the server got everything, otherwise they wait for
+   * the restore. Throws when the server did not take the delete.
    */
   remove = async (): Promise<void> => {
-    await this.flush();
+    const complete = await this.flush();
     let release = () => {};
     this.making = new Promise((resolve) => {
       release = resolve;
@@ -334,7 +335,7 @@ class SetupSession {
       await this.api.setState(this.id, 'delete');
       this.saved = this.version;
       clearTimeout(this.timer);
-      for (const key of [this.key, ...this.staleKeys]) writeDraft(key, null);
+      if (complete) for (const key of [this.key, ...this.staleKeys]) writeDraft(key, null);
     } finally {
       this.making = null;
       release();

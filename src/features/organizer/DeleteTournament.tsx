@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { OrganizerBundle } from '@/api/contract';
 import { t } from '@/i18n/vi';
-import { isFinished } from '@/features/shared/isFinished';
+import { isFinished } from '@/domain/bundle';
 import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 

@@ -1,6 +1,6 @@
 /** `/t/:id/setup/:step`: eight screens over one saved draft. */
-import { useCallback, useEffect, type ReactNode } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { t } from '@/i18n/vi';
 import { organizerApi, type OrganizerApi } from '@/features/organizer/api';
 import { Button } from '@/ui/Button';
@@ -57,6 +57,20 @@ function Editor({ id, step, api }: { id: string; step: Step; api: OrganizerApi }
   const { makeSchedule, remove, refusedReadOnly } = session;
   const people = useCallback(() => api.people(), [api]);
 
+  const navigate = useNavigate();
+  /** False once setup has been left. */
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  const removeAndLeave = async () => {
+    await remove();
+    if (here.current) navigate('/');
+  };
+
   useEffect(() => {
     void flush();
     window.scrollTo?.(0, 0);
@@ -109,7 +123,7 @@ function Editor({ id, step, api }: { id: string; step: Step; api: OrganizerApi }
         {...props}
         blocked={saveState === 'stale' || saveState === 'rejected'}
         makeSchedule={makeSchedule}
-        remove={remove}
+        remove={removeAndLeave}
       />
     ),
   };

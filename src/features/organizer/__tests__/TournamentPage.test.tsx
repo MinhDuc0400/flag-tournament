@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/client';
 import { t } from '@/i18n/vi';
@@ -197,5 +197,60 @@ describe('archiving and deleting', () => {
     await tap(t.tie.save);
     expect(screen.getByRole('alert')).toHaveTextContent(t.state.readOnly);
     expect(await screen.findByText(t.state.archived)).toBeInTheDocument();
+  });
+
+  it.each(['archived', 'deleted'] as const)(
+    'drops the message brought from setup once no longer %s',
+    async (state) => {
+      const api = new FakeDay({ ...makeBundle(), state });
+      const router = show(api, '/');
+      await act(async () => {
+        await router.navigate('/t/x', { state: { readOnly: true } });
+      });
+      expect(await screen.findByRole('alert')).toHaveTextContent(t.state.readOnly);
+      await tap(state === 'archived' ? t.state.unarchive : t.state.restore);
+      expect(screen.queryByText(t.state.readOnly)).toBeNull();
+    },
+  );
+
+  it('drops a refusal left over once another device has brought the tournament back', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = new FakeDay(allDraws());
+    api.setPicks = async () => {
+      api.change({ ...api.bundle, state: 'archived' });
+      throw new ApiError('read-only', 409);
+    };
+    show(api, '/t/x');
+    const card = await screen.findByRole('region', { name: t.tie.title });
+    for (const team of ['Rồng Xanh', 'Đại Bàng', 'Sao Đỏ', 'Cá Mập']) {
+      await tap(within(card).getByRole('button', { name: team }));
+    }
+    await tap(t.tie.save);
+    expect(screen.getByRole('alert')).toHaveTextContent(t.state.readOnly);
+    api.change({ ...api.bundle, state: 'active' });
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(screen.queryByText(t.state.readOnly)).toBeNull();
+  });
+
+  it('does not pull the user home once they have left during a delete', async () => {
+    const api = new FakeDay(makeBundle());
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const real = api.setState;
+    api.setState = async (id, action) => {
+      await gate;
+      return real(id, action);
+    };
+    const router = show(api, '/t/x');
+    await tap(t.state.delete);
+    await tap(t.score.confirm);
+    await act(async () => {
+      await router.navigate('/m/rr1');
+    });
+    await act(async () => release());
+    expect(api.actions).toEqual(['delete']);
+    expect(router.state.location.pathname).toBe('/m/rr1');
   });
 });
