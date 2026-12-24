@@ -143,25 +143,32 @@ và trọng tài. Không xóa được cầu thủ đã có play. **[Tự quyế
 Luôn ghi, không tắt được vì tỉ số phụ thuộc vào chúng: TD (người ghi, người ném), extra point (người ghi), safety,
 TD phòng thủ.
 
-| Loại | Chỉ điểm | Cơ bản | Đầy đủ |
-|---|---|---|---|
-| Flag pull | | ✓ | ✓ |
-| Interception | | ✓ | ✓ |
-| Sack | | ✓ | ✓ |
-| Từng play tấn công: bắt được, ném trượt, chạy | | | ✓ |
-| Phá bóng (cần bật dòng trên) | | | ✓ |
+**[Bổ sung 2026-12-24]** ([thiết kế ghi người bắt](2026-12-24-catches-design.md))
 
-Ngoài ba mức có sẵn, ban tổ chức bật tắt được từng dòng. Loại nào tắt thì nút và bước hỏi tương ứng biến mất. Mặc định khi
-tạo giải: **Cơ bản**. Từng trận đổi được mức trước khi bắt đầu, ví dụ khi trận đó chỉ có một tài. **[Đề xuất]**
+| Loại | Chỉ điểm | Gọn | Cơ bản | Đầy đủ |
+|---|---|---|---|---|
+| Flag pull | | ✓ | ✓ | ✓ |
+| Interception | | ✓ | ✓ | ✓ |
+| Sack | | ✓ | ✓ | ✓ |
+| Người bắt, người chạy | | | ✓ | ✓ |
+| Ném trượt (cần bật "Người bắt, người chạy") | | | | ✓ |
+| Phá bóng (cần bật Ném trượt) | | | | ✓ |
+
+Ngoài bốn mức có sẵn, ban tổ chức bật tắt được từng dòng. Loại nào tắt thì nút và bước hỏi tương ứng biến mất. Mặc định khi
+tạo giải: **Cơ bản**. Từng trận đổi được mức trước khi bắt đầu, ví dụ khi trận đó chỉ có một tài thì chọn **Gọn**.
+**[Đề xuất]** Giải tạo trước ngày bổ sung giữ nguyên cách ghi: Cơ bản cũ là Gọn.
 
 ## 7. Màn ghi trận
 
-Kiểu **Từng bước** cho cả ba mức: mỗi lần hỏi một câu, ít nút, theo đúng thứ tự hành động. **[Bạn]** Hai kiểu "Hai cột" và
+Kiểu **Từng bước** cho mọi mức: mỗi lần hỏi một câu, ít nút, theo đúng thứ tự hành động. **[Bạn]** Hai kiểu "Hai cột" và
 "Bấm số" đã bị loại. Mockup bấm được, lấy kiểu "Từng bước" làm chuẩn:
 `/Users/ducnguyen/code/.superpowers/brainstorm/flag-tournament/index.html`. Mockup là bản dùng thử, không lấy code của nó
 làm code thật.
 
 ### Bố cục
+
+**[Bổ sung 2026-12-24]** ([thiết kế ghi người bắt](2026-12-24-catches-design.md)) Sơ đồ dưới là mức **Gọn**. Ở mức **Cơ bản** không có nút Pull flag, sáu nút xếp hai cột: Bắt được, TD,
+Chạy, Interception, Sack, Khác; mức Đầy đủ thêm Ném trượt sau TD.
 
 ```
 ┌──────────────────────────────┐
@@ -195,6 +202,9 @@ tài. Trận đã bắt đầu thì khóa hai mục này. **[Tự quyết]**
 
 ### Trong trận
 
+**[Bổ sung 2026-12-24]** ([thiết kế ghi người bắt](2026-12-24-catches-design.md)) Bắt được và Chạy có từ mức Cơ bản, Ném trượt chỉ có ở mức Đầy đủ (câu "Ai phá bóng?" chỉ
+hỏi khi bật Phá bóng). Ném trượt ở mức thấp hơn thì không bấm gì.
+
 | Nút | App hỏi | Ghi nhận | Bóng sang |
 |---|---|---|---|
 | Pull flag | Ai pull flag? | 1 flag pull | giữ nguyên |
@@ -216,7 +226,8 @@ tài. Trận đã bắt đầu thì khóa hai mục này. **[Tự quyết]**
 - Mức Chỉ điểm không theo dõi ai đang tấn công. Màn chính là hai nút lớn "TD +6", mỗi đội một nút, và nút Khác.
 - TD phòng thủ có thêm câu "Từ interception?". Trả lời có thì cộng luôn 1 interception cho người ghi. Interception, kể cả loại
   này, tính là 1 lần ném không trúng của QB. **[Tự quyết]**
-- Bắt được và pull flag nằm chung một luồng khi ghi từng play tấn công, nên mức Đầy đủ không có nút Pull flag riêng.
+- Bắt được và pull flag nằm chung một luồng khi ghi người bắt, người chạy, nên mức Cơ bản và Đầy đủ không có nút Pull flag
+  riêng.
 - **Đổi bóng** dùng khi hết lượt tấn công. Nút Khác còn có Đổi QB, Timeout từng đội, Sang hiệp sau, Kết thúc trận.
 - **Chỉnh điểm** dành cho tình huống luật hiếm mà app không có nút riêng. **[Tự quyết]**
 
@@ -236,10 +247,11 @@ Cài trong giải, đổi được cho từng trận trước khi bắt đầu:
 - Số timeout mỗi đội mỗi hiệp (mặc định 1).
 
 "Dừng theo play" nghĩa là đồng hồ tự dừng khi tài biên ghi một play, và chạy lại khi chạm vào đồng hồ. Luôn chạy, dừng và
-chỉnh giờ bằng tay được. Ở mức Chỉ điểm và Cơ bản, ném trượt và ra biên không có nút, nên những lúc đó tài biên tự chạm đồng
-hồ để dừng; màn cài đặt nói rõ điều này. Hết giờ thì báo bằng âm thanh và màu, không tự kết thúc hiệp vì play cuối còn đang diễn ra. Đồng
-hồ tính theo thời điểm thật nên vẫn đúng sau khi khóa máy hoặc tải lại trang. App giữ màn hình sáng trong trận nếu trình
-duyệt cho phép. Hiệp chẵn, bóng thuộc về đội không tấn công đầu trận. **[Tự quyết]**
+chỉnh giờ bằng tay được. **[Bổ sung 2026-12-24]** ([thiết kế ghi người bắt](2026-12-24-catches-design.md)) Ném trượt không có nút ở mức Chỉ điểm, Gọn và Cơ bản; ra biên không có nút
+ở mức Chỉ điểm và Gọn. Những lúc đó tài biên tự chạm đồng hồ để dừng; màn cài đặt nói rõ điều này. Hết giờ thì báo bằng âm
+thanh và màu, không tự kết thúc hiệp vì play cuối còn đang diễn ra. Đồng hồ tính theo thời điểm thật nên vẫn đúng sau khi
+khóa máy hoặc tải lại trang. App giữ màn hình sáng trong trận nếu trình duyệt cho phép. Hiệp chẵn, bóng thuộc về đội không
+tấn công đầu trận. **[Tự quyết]**
 
 ### Hết trận
 
@@ -316,14 +328,16 @@ Chỉ trong từng giải. **[Bạn]** Tính từ các trận đã xác nhận, 
 
 - TD ném
 - TD ghi được (bắt, chạy và phòng thủ, có ghi rõ từng loại)
+- Bắt bóng, tính cả cú bắt TD, không tính extra point; chỉ cộng từ trận có ghi người bắt **[Bổ sung 2026-12-24]** ([thiết kế ghi người bắt](2026-12-24-catches-design.md))
 - Tổng điểm: TD, extra point, safety
 - Flag pull
 - Interception
 - Sack
 - MVP
 
-Bảng của loại stats mà giải tắt thì không hiện. Ở mức Đầy đủ có thêm tỉ lệ ném trúng của QB và số lần phá bóng trong trang
-từng cầu thủ, không có bảng riêng. **[Tự quyết]**
+Bảng của loại stats mà giải tắt thì không hiện. **[Bổ sung 2026-12-24]** ([thiết kế ghi người bắt](2026-12-24-catches-design.md)) Trang cầu thủ và thống kê từng trận hiện số lần
+bắt, chạy. Tỉ lệ ném trúng của QB chỉ tính từ các trận có ghi Ném trượt, nếu không sẽ luôn là 100%. Số lần phá bóng nằm
+trong trang từng cầu thủ, không có bảng riêng. Điểm MVP không cộng cho bắt bóng. **[Tự quyết]**
 
 **Điểm MVP** mặc định, sửa được trong cài đặt giải: **[Tự quyết các hệ số]**
 

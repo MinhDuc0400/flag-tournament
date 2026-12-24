@@ -103,7 +103,7 @@ test('a tournament deleted while a match is scored offline loses no play', async
   const referee = await openAs(browser, 'referee');
   const { page, context } = referee;
 
-  await startMatch(page, tokenOf(bundle, 'rr1'), SHARKS);
+  await startMatch(page, tokenOf(bundle, 'rr1'), SHARKS, 'Gọn');
   await playStep(page, { pull: '#2 Chi' });
   await expect(allSent(page)).toBeVisible();
   await context.setOffline(true);

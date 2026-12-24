@@ -77,6 +77,20 @@ describe('match settings', () => {
     });
   });
 
+  it('describes the level chosen for the match, the tournament one until then', async () => {
+    show(new FakeDay(makeBundle()), '/m/rr1');
+    const picker = await screen.findByRole('group', { name: t.score.level });
+    expect(
+      within(picker)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Theo giải', 'Chỉ điểm', 'Gọn', 'Cơ bản', 'Đầy đủ']);
+    expect(screen.getByText('Cơ bản: thêm người bắt, người chạy.')).toBeInTheDocument();
+    await tap(t.score.levels.light);
+    expect(screen.getByText('Gọn: thêm flag pull, interception, sack.')).toBeInTheDocument();
+    expect(screen.queryByText('Cơ bản: thêm người bắt, người chạy.')).toBeNull();
+  });
+
   it('shows stats and clock read only once the match started', async () => {
     show(new FakeDay(withMatch(makeBundle(), 'rr1', { status: 'live', live })), '/m/rr1');
     expect(await screen.findByText(`${t.score.level}: ${t.score.levels.basic}`)).toBeInTheDocument();

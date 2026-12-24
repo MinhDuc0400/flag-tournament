@@ -30,6 +30,10 @@ Ghi lại: iPhone ______ (iOS ___), Android ______ (Android ___).
 
 ## C. Ghi trận
 
+- [ ] Ghi trọn **một trận mức Cơ bản** (3 chạm mỗi cú bắt: **Bắt được**, ai bắt, ai pull flag). Mong đợi: tài biên
+      theo kịp nhịp trận, không bỏ sót play. Ghi lại số play bị sót: ______.
+- [ ] Nếu không kịp: trước khi **Bắt đầu** trận tiếp theo, chọn mức **Gọn** cho trận đó (đã bắt đầu thì không đổi được).
+      Mong đợi: màn ghi có nút **Pull flag**, không còn **Bắt được** và **Chạy**.
 - [ ] Ghi **10 play ngoài nắng**. Mong đợi: đọc được, bấm không nhầm, không phải cuộn ngang, nền luôn sáng.
 - [ ] Bấm **Hoàn tác** 2 lần. Mong đợi: bỏ đúng 2 play cuối, tỉ số đổi theo.
 - [ ] Chạm vào tỉ số, sửa một play cũ và chèn một play bị sót. Mong đợi: tỉ số tính lại.

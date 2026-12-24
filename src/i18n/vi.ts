@@ -79,6 +79,12 @@ export const t = {
     unknownPlayer: 'Chưa rõ ai',
     level: 'Mức stats',
     levels: { points: 'Chỉ điểm', light: 'Gọn', basic: 'Cơ bản', full: 'Đầy đủ', custom: 'Theo giải' },
+    levelHints: {
+      points: 'Chỉ điểm: chỉ TD, extra point, safety.',
+      light: 'Gọn: thêm flag pull, interception, sack.',
+      basic: 'Cơ bản: thêm người bắt, người chạy.',
+      full: 'Đầy đủ: thêm ném trượt, phá bóng.',
+    },
     clockRules: 'Luật giờ',
     periods: 'Số hiệp',
     periodMin: 'Phút mỗi hiệp',
@@ -562,7 +568,7 @@ export const t = {
     },
     clock: {
       stopHint:
-        'Ném trượt và ra biên không có nút ở mức Chỉ điểm và Cơ bản, tài biên tự chạm đồng hồ để dừng.',
+        'Ném trượt không có nút ở mức Chỉ điểm, Gọn và Cơ bản; ra biên không có nút ở mức Chỉ điểm và Gọn. Lúc đó tài biên tự chạm đồng hồ để dừng.',
     },
     points: {
       hint: 'Đã điền sẵn, bỏ qua được.',

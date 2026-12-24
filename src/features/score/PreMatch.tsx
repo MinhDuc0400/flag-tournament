@@ -13,6 +13,7 @@ import { InAppNotice } from '@/ui/InAppNotice';
 import { Segmented } from '@/ui/Segmented';
 import { Sheet } from '@/ui/Sheet';
 import { ClockFields } from '@/features/shared/ClockFields';
+import { LevelHint } from '@/features/shared/LevelHint';
 import { SIDES, teamsOf } from './labels';
 
 function ClockSheet({
@@ -165,6 +166,7 @@ export function PreMatch({ token, ctx }: { token: string; ctx: ScoreContext }) {
           options={levels}
           onChange={(level) => setStats(level === 'custom' ? null : level)}
         />
+        <LevelHint flags={flags} />
       </section>
 
       <Button className="flex-col !gap-0 py-1 leading-tight" onClick={() => setClockOpen(true)}>

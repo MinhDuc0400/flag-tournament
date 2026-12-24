@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { LEVEL_ORDER, LEVELS, levelOf } from '@/domain/statLevels';
 import type { StatKind, StatLevel } from '@/domain/types';
 import { t } from '@/i18n/vi';
+import { LevelHint } from '@/features/shared/LevelHint';
 import { Button } from '@/ui/Button';
 import { Segmented } from '@/ui/Segmented';
 import { inputClass, newId } from './inputs';
@@ -94,6 +95,7 @@ export function StepRefs({ setup, update }: StepProps) {
           }))}
           onChange={(next) => next !== 'custom' && update((s) => ({ ...s, stats: { ...LEVELS[next] } }))}
         />
+        <LevelHint flags={setup.stats} />
         {level === 'custom' && (
           <p className="self-start rounded-md bg-pick px-2 py-1 text-sm font-bold">{t.setup.refs.custom}</p>
         )}

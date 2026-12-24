@@ -98,7 +98,11 @@ async function check(page: Page, screen: string): Promise<void> {
   await expectLight(page, screen);
 }
 
-async function begin(page: Page, token: string, level: 'Chỉ điểm' | 'Cơ bản' | 'Đầy đủ'): Promise<void> {
+async function begin(
+  page: Page,
+  token: string,
+  level: 'Chỉ điểm' | 'Gọn' | 'Cơ bản' | 'Đầy đủ',
+): Promise<void> {
   await page.goto(`/g/${token}`);
   await tap(button(page, level));
   await expectNoSideScroll(page, `pre-match ${level}`);
@@ -216,7 +220,7 @@ test('scoring screens, full stats', async ({ browser }) => {
   await context.close();
 });
 
-test('scoring screens, basic and points only, and a taken match', async ({ browser }) => {
+test('scoring screens, basic, light and points only, and a taken match', async ({ browser }) => {
   const organizer = await openAs(browser, 'viewer');
   const bundle = await createTournament(organizer.page, BIG);
   const { page, context } = await openAs(browser, 'referee');
@@ -224,8 +228,22 @@ test('scoring screens, basic and points only, and a taken match', async ({ brows
   await begin(page, tokenOf(bundle, 'rr1'), 'Cơ bản');
   await heading(page, 'Play vừa rồi ra sao?');
   await check(page, 'home, basic');
+  await expect(button(page, 'Pull flag')).toHaveCount(0);
   for (const [action, question] of [
-    ['Pull flag', 'Ai pull flag?'],
+    ['Bắt được', 'Ai bắt?'],
+    ['Chạy', 'Ai chạy?'],
+  ] as const) {
+    await tap(button(page, action));
+    await heading(page, question);
+    await expect(page.getByTestId('players').getByRole('button')).toHaveCount(15);
+    await check(page, `basic: ${question}`);
+    await tap(anyPlayer(page, 1));
+    await heading(page, 'Ai pull flag?');
+    await check(page, `basic: who pulled, after ${action}`);
+    await tap(action === 'Chạy' ? button(page, 'Ra biên') : anyPlayer(page));
+    await heading(page, 'Play vừa rồi ra sao?');
+  }
+  for (const [action, question] of [
     ['Interception', 'Ai interception?'],
     ['Sack', 'Ai sack?'],
   ] as const) {
@@ -249,6 +267,13 @@ test('scoring screens, basic and points only, and a taken match', async ({ brows
   await heading(other.page, 'Máy khác đang ghi trận này');
   await expectNoSideScroll(other.page, 'taken');
   await expectLight(other.page, 'taken');
+
+  await begin(page, tokenOf(bundle, 'rr3'), 'Gọn');
+  await heading(page, 'Play vừa rồi ra sao?');
+  await check(page, 'home, light');
+  await tap(button(page, 'Pull flag'));
+  await heading(page, 'Ai pull flag?');
+  await check(page, 'light: who pulled');
 
   await begin(page, tokenOf(bundle, 'rr2'), 'Chỉ điểm');
   await heading(page, 'Đội nào vừa ghi TD?');

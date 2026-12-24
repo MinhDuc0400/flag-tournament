@@ -22,7 +22,7 @@ const [SHARKS, REDS, DRAGONS, TIGERS] = TEAMS as [string, string, string, string
 const RR1: Script = {
   first: SHARKS,
   plays: [
-    { pull: '#2 Chi' },
+    { catch: '#4 Nam', pull: '#2 Chi' },
     { td: '#2 Khoa', xp: { points: 1, by: '#3 Long' } },
     { int: '#4 Nam' },
     { sack: '#3 Dũng' },
@@ -38,7 +38,7 @@ const RR2: Script = {
   first: DRAGONS,
   plays: [
     { td: '#2 Lâm', xp: { points: 1, by: '#2 Lâm' } },
-    { pull: '#3 Minh' },
+    { catch: '#4 Tâm', pull: '#3 Minh' },
     { int: '#3 Minh' },
     { td: '#4 Nghĩa', xp: { points: 1, by: '#2 Lâm' } },
     { td: '#2 Quân', xp: 'missed' },
@@ -56,7 +56,7 @@ const REST: [match: string, script: Script][] = [
       first: SHARKS,
       plays: [
         { td: '#2 Khoa', xp: { points: 1, by: '#3 Long' } },
-        { pull: '#4 Nam' },
+        { catch: '#2 Lâm', pull: '#4 Nam' },
         { td: '#2 Lâm', xp: 'missed' },
       ],
       result: [
@@ -68,6 +68,8 @@ const REST: [match: string, script: Script][] = [
   [
     'Lượt 2 Sân 2',
     {
+      // One match short of catches: nobody gets one from it, the TD included.
+      level: 'Gọn',
       first: REDS,
       plays: [{ td: '#2 Chi', xp: { points: 1, by: '#4 Giang' } }, { pull: '#5 Hải' }],
       result: [
@@ -82,7 +84,7 @@ const REST: [match: string, script: Script][] = [
       first: SHARKS,
       plays: [
         { td: '#2 Khoa', xp: { points: 2, by: '#2 Khoa' } },
-        { pull: '#4 Nam' },
+        { run: '#2 Quân', pull: '#4 Nam' },
         { td: '#2 Quân', xp: { points: 1, by: '#4 Tâm' } },
         { td: '#5 Phúc', xp: 'missed' },
       ],
@@ -115,7 +117,7 @@ const FINAL: Script = {
     { int: '#4 Nghĩa' },
     { td: '#2 Lâm', xp: { points: 2, by: '#4 Nghĩa' } },
     { td: '#2 Khoa', xp: { points: 1, by: '#3 Long' } },
-    { pull: '#4 Nam' },
+    { catch: '#2 Lâm', pull: '#4 Nam' },
     { ball: SHARKS },
   ],
   result: [
@@ -123,6 +125,30 @@ const FINAL: Script = {
     [DRAGONS, 8],
   ],
 };
+
+// Catches, TDs included, in the matches recorded at Cơ bản: Lâm 1 + 2 + 1 + 2 = 6, Khoa 2 + 1 + 1 + 1 = 5,
+// then Chi and Quân 2 each (Chi's TD in the Gọn match is not counted, nor is Quân's run).
+async function expectCatchBoard(page: Page): Promise<void> {
+  const board = page.getByRole('region', { name: 'Bắt bóng' });
+  await expect(board.getByText('Thiếu stats: Lượt 2 Sân 2', { exact: true })).toBeVisible();
+  const rows = board.getByRole('listitem');
+  for (const [i, rank, player, value] of [
+    [0, '1', '#2 Lâm', '6'],
+    [1, '2', '#2 Khoa', '5'],
+    [2, '3', '#2', '2'],
+    [3, '3', '#2', '2'],
+  ] as const) {
+    await expect(rows.nth(i).locator('span').first()).toHaveText(rank);
+    await expect(rows.nth(i)).toContainText(player);
+    await expect(rows.nth(i).getByText(value, { exact: true }).last()).toBeVisible();
+  }
+  await expect(rows.filter({ hasText: '#2 Chi' })).toContainText('2');
+  await expect(rows.filter({ hasText: '#2 Quân' })).toContainText('2');
+  // The Gọn match holds everything MVP is made of, so it is not missing there.
+  const mvp = page.getByRole('region', { name: 'MVP' });
+  await expect(mvp.getByRole('listitem').first()).toBeVisible();
+  await expect(mvp.getByText(/Thiếu stats/)).toHaveCount(0);
+}
 
 /** Through the setup steps to a schedule, pasting the four rosters. */
 async function setUp(page: Page): Promise<void> {
@@ -218,6 +244,8 @@ test('a tournament from setup to champion', async ({ browser }) => {
   await scoreMatch(first.page, await scorerToken(admin, 'Chung kết'), FINAL);
 
   await admin.reload();
+  await tap(button(admin, 'Cầu thủ'));
+  await expectCatchBoard(admin);
   await tap(button(admin, 'Chia sẻ'));
   const viewLink = await admin.getByRole('textbox', { name: 'Link' }).inputValue();
 
@@ -244,6 +272,7 @@ test('a tournament from setup to champion', async ({ browser }) => {
   }
 
   await button(page, 'Cầu thủ').click();
+  await expectCatchBoard(page);
   for (const [board, leader, value] of [
     ['TD ném', '#1 Duy', '6'],
     ['TD ghi được', '#2 Khoa', '5'],

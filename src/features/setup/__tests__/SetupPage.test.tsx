@@ -366,3 +366,58 @@ describe('a tournament put away', () => {
     expect(router.state.location.pathname).toBe('/t/t1/setup/review');
   });
 });
+
+describe('stats step', () => {
+  const flag = (name: keyof typeof t.setup.refs.flags) =>
+    screen.getByRole('checkbox', { name: t.setup.refs.flags[name] });
+  const toggle = async (name: keyof typeof t.setup.refs.flags) => {
+    await act(async () => {
+      fireEvent.click(flag(name));
+    });
+  };
+
+  it('offers the four levels and describes the chosen one', async () => {
+    show(new FakeOrganizer(fullSetup()), '/t/t1/setup/refs');
+    const picker = await screen.findByRole('group', { name: s.refs.stats });
+    expect(
+      within(picker)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Chỉ điểm', 'Gọn', 'Cơ bản', 'Đầy đủ']);
+    expect(screen.getByText('Cơ bản: thêm người bắt, người chạy.')).toBeInTheDocument();
+    await click(t.score.levels.points);
+    expect(screen.getByText('Chỉ điểm: chỉ TD, extra point, safety.')).toBeInTheDocument();
+    // Own flags: no level to describe.
+    await toggle('pull');
+    expect(screen.queryByText(/^(Chỉ điểm|Gọn|Cơ bản|Đầy đủ): /)).toBeNull();
+  });
+
+  it('says on the clock step which stops have no button', async () => {
+    const base = fullSetup();
+    const stopping = { ...base, clock: { ...base.clock, mode: 'stopEvery' as const } };
+    show(new FakeOrganizer(stopping), '/t/t1/setup/clock');
+    expect(
+      await screen.findByText(
+        'Ném trượt không có nút ở mức Chỉ điểm, Gọn và Cơ bản; ra biên không có nút ở mức Chỉ điểm và Gọn. Lúc đó tài biên tự chạm đồng hồ để dừng.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps each flag behind the one it needs', async () => {
+    show(new FakeOrganizer(fullSetup()), '/t/t1/setup/refs');
+    await click(t.score.levels.light);
+    expect(flag('incomplete')).toBeDisabled();
+    expect(flag('pbu')).toBeDisabled();
+    await toggle('offense');
+    expect(flag('incomplete')).toBeEnabled();
+    expect(flag('pbu')).toBeDisabled();
+    await toggle('incomplete');
+    expect(flag('pbu')).toBeEnabled();
+    await toggle('pbu');
+    await toggle('offense');
+    for (const name of ['incomplete', 'pbu'] as const) {
+      expect(flag(name)).not.toBeChecked();
+      expect(flag(name)).toBeDisabled();
+    }
+  });
+});

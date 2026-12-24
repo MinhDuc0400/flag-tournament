@@ -42,7 +42,7 @@ test('records offline, survives a reload, and sends everything later', async ({ 
   // The page's time runs as usual until the test moves it on.
   await page.clock.install();
 
-  await startMatch(page, tokenOf(bundle, 'rr1'), SHARKS);
+  await startMatch(page, tokenOf(bundle, 'rr1'), SHARKS, 'Gọn');
   // One visit is all the phone gets before the network goes.
   await controlledBySw(page);
   await playStep(page, { pull: '#2 Chi' });

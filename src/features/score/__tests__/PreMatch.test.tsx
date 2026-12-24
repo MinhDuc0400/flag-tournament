@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/vi';
 import { LEVELS } from '@/domain/statLevels';
@@ -47,6 +47,53 @@ describe('before the match', () => {
     await tap(s.begin);
     await findButton(s.tdFor('Cá Mập'));
     expect(await live()).toMatchObject({ first: null, stats: LEVELS.points, clock: { periodMin: 12 } });
+  });
+
+  const picker = () =>
+    within(screen.getByRole('group', { name: s.level }))
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+
+  it('offers the four levels and says what the chosen one records', async () => {
+    renderScore(makeServer({ status: 'scheduled' }));
+    await findButton(s.begin);
+    expect(picker()).toEqual(['Chỉ điểm', 'Gọn', 'Cơ bản', 'Đầy đủ']);
+    for (const [name, hint] of [
+      ['Chỉ điểm', 'Chỉ điểm: chỉ TD, extra point, safety.'],
+      ['Gọn', 'Gọn: thêm flag pull, interception, sack.'],
+      ['Cơ bản', 'Cơ bản: thêm người bắt, người chạy.'],
+      ['Đầy đủ', 'Đầy đủ: thêm ném trượt, phá bóng.'],
+    ] as const) {
+      await tap(name);
+      expect(screen.getByText(hint)).toBeInTheDocument();
+    }
+  });
+
+  it('adds the tournament own flags as a fifth choice, without a description', async () => {
+    const base = makeServer({ status: 'scheduled' });
+    const defaults = { ...base.ctx.defaults, stats: { ...LEVELS.light, sack: false } };
+    renderScore(makeServer({ status: 'scheduled', ctx: { defaults } }));
+    await findButton(s.begin);
+    expect(picker()).toEqual(['Chỉ điểm', 'Gọn', 'Cơ bản', 'Đầy đủ', 'Theo giải']);
+    expect(screen.queryByText(/^(Chỉ điểm|Gọn|Cơ bản|Đầy đủ): /)).toBeNull();
+  });
+
+  it('records catches at basic, with no pull flag button, and edits plays into the same types', async () => {
+    renderScore(makeServer({ level: 'basic', plays: [{ type: 'sack', side: 'home', period: 1, d: 'a4' }] }));
+    await findButton(s.actions.catch);
+    for (const name of [s.actions.td, s.actions.run, s.actions.int, s.actions.sack, s.actions.more]) {
+      expect(button(name)).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('button', { name: s.actions.pull })).toBeNull();
+    expect(screen.queryByRole('button', { name: s.actions.incomplete })).toBeNull();
+    await tap(screen.getAllByRole('button', { name: new RegExp(s.openLog) })[0]!);
+    await tap(within(within(screen.getByRole('dialog')).getByRole('listitem')).getByRole('button'));
+    const types = within(screen.getByLabelText(s.field.type))
+      .getAllByRole('option')
+      .map((o) => (o as HTMLOptionElement).value);
+    expect(types.slice(0, 5)).toEqual(['catch', 'td', 'run', 'int', 'sack']);
+    expect(types).not.toContain('pull');
+    expect(types).not.toContain('incomplete');
   });
 
   it('cannot start without both teams', async () => {

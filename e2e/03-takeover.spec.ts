@@ -23,7 +23,7 @@ test('another device takes over', async ({ browser }) => {
   const a = await openAs(browser, 'referee');
   const b = await openAs(browser, 'referee');
 
-  await startMatch(a.page, token, SHARKS);
+  await startMatch(a.page, token, SHARKS, 'Gọn');
   await playStep(a.page, { pull: '#2 Chi' });
   await playStep(a.page, { sack: '#3 Dũng' });
   await playStep(a.page, { pull: '#4 Giang' });

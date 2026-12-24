@@ -114,6 +114,10 @@ export function tokenOf(bundle: OrganizerBundle, key: string): string {
 
 /** Players are named as their cell is: `#2 Khoa`. */
 export type Step =
+  /** A catch or a run, and who pulled the flag (`Ra biên`: nobody). The basic and full levels. */
+  | { catch: string; pull: string }
+  | { run: string; pull: string }
+  /** A flag pull on its own: the Gọn level. */
   | { pull: string }
   | { sack: string }
   | { int: string }
@@ -122,6 +126,8 @@ export type Step =
   | { ball: string };
 
 export interface Script {
+  /** Picked before the start; the tournament's own level (Cơ bản) otherwise. */
+  level?: 'Gọn';
   /** The team that starts with the ball. */
   first: string;
   plays: Step[];
@@ -133,8 +139,14 @@ export const HOME_QUESTION = 'Play vừa rồi ra sao?';
 
 export const homeScreen = (page: Page): Locator => page.getByRole('heading', { name: HOME_QUESTION });
 
-export async function startMatch(page: Page, token: string, first: string): Promise<void> {
+export async function startMatch(
+  page: Page,
+  token: string,
+  first: string,
+  level?: Script['level'],
+): Promise<void> {
   await page.goto(`/g/${token}`);
+  if (level) await tap(button(page, level));
   await tap(button(page, first));
   await tap(button(page, 'Bắt đầu'));
   await expect(homeScreen(page)).toBeVisible();
@@ -152,7 +164,17 @@ async function answer(page: Page, question: string, player: string): Promise<voi
 }
 
 export async function playStep(page: Page, step: Step): Promise<void> {
-  if ('pull' in step) {
+  if ('catch' in step || 'run' in step) {
+    const [action, question, player, verb] =
+      'catch' in step
+        ? (['Bắt được', 'Ai bắt?', step.catch, 'bắt'] as const)
+        : (['Chạy', 'Ai chạy?', step.run, 'chạy'] as const);
+    await tap(button(page, action));
+    await answer(page, question, player);
+    await answer(page, 'Ai pull flag?', step.pull);
+    const end = step.pull === 'Ra biên' ? 'ra biên' : `${step.pull} pull flag`;
+    await recorded(page, `${player} ${verb}, ${end}`);
+  } else if ('pull' in step) {
     await tap(button(page, 'Pull flag'));
     await answer(page, 'Ai pull flag?', step.pull);
     await recorded(page, `${step.pull} pull flag`);
@@ -199,7 +221,7 @@ export const allSent = (page: Page): Locator => page.getByText('Đã gửi hết
 
 /** A whole match behind one scorer link, from the start to the confirmed result on the server. */
 export async function scoreMatch(page: Page, token: string, script: Script): Promise<void> {
-  await startMatch(page, token, script.first);
+  await startMatch(page, token, script.first, script.level);
   for (const step of script.plays) await playStep(page, step);
   await finishMatch(page, script.result);
   await expect(allSent(page)).toBeVisible();

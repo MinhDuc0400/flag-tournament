@@ -7,6 +7,7 @@ import { LEVEL_ORDER, LEVELS, levelOf } from '@/domain/statLevels';
 import type { StatFlags, StatLevel } from '@/domain/types';
 import { t } from '@/i18n/vi';
 import { ClockFields } from '@/features/shared/ClockFields';
+import { LevelHint } from '@/features/shared/LevelHint';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { NumberField } from '@/ui/NumberField';
@@ -130,6 +131,7 @@ export function MatchSettings({
                 else if (level !== 'custom') set({ statsOverride: LEVELS[level] });
               }}
             />
+            <LevelHint flags={next.statsOverride ?? bundle.setup.stats} />
           </div>
           <label className="flex min-h-[46px] items-center gap-2 font-semibold">
             <input
