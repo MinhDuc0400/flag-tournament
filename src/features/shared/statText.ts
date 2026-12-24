@@ -1,4 +1,5 @@
 /** What a summary of a match counts, in words. */
+import type { Recorded } from '@/domain/bundle';
 import { points, tds, type StatLine } from '@/domain/stats';
 import type { Play } from '@/domain/types';
 import { t } from '@/i18n/vi';
@@ -13,18 +14,18 @@ export const unknownCount = (plays: Play[]): number =>
   ).length;
 
 /**
- * The stats this player has any of, in words. Without `offense` (every offensive play recorded),
- * completions, catches and runs are only those of TDs, so they are left out.
+ * The stats this player has any of, in words. What the match did not record in full (catches and runs,
+ * or incompletions for the passing numbers) would only be that of TDs, so it is left out.
  */
-export function statText(line: StatLine, offense: boolean): string {
+export function statText(line: StatLine, { carries, incompletes }: Recorded): string {
   const s = t.score.stats;
   return [
     line.passTd > 0 && s.passTd(line.passTd),
     tds(line) > 0 && s.td(tds(line)),
     points(line) > 0 && s.points(points(line)),
-    offense && line.attempts > 0 && s.passing(line.completions, line.attempts),
-    offense && line.catches > 0 && s.catches(line.catches),
-    offense && line.runs > 0 && s.runs(line.runs),
+    incompletes && line.attempts > 0 && s.passing(line.completions, line.attempts),
+    carries && line.catches > 0 && s.catches(line.catches),
+    carries && line.runs > 0 && s.runs(line.runs),
     line.pulls > 0 && s.pulls(line.pulls),
     line.ints > 0 && s.ints(line.ints),
     line.sacks > 0 && s.sacks(line.sacks),

@@ -1,5 +1,5 @@
 /** One match in numbers: score by period, what each team did, then each player. */
-import { effectiveClock, recordsOffense, type Bundle, type MatchView } from '@/domain/bundle';
+import { effectiveClock, recorded, type Bundle, type MatchView } from '@/domain/bundle';
 import { activePlays, other, scoreByPeriod } from '@/domain/play';
 import { emptyLine, matchStats } from '@/domain/stats';
 import type { ID, Play, Side } from '@/domain/types';
@@ -25,7 +25,7 @@ function byTeam(play: Play): Play {
 export function BoxScore({ bundle, match }: { bundle: Bundle; match: MatchView }) {
   const plays = activePlays(match.plays);
   const { periods } = effectiveClock(bundle, match);
-  const offense = recordsOffense(bundle, match);
+  const held = recorded(bundle, match);
   const byPeriod = scoreByPeriod(plays);
   const stats = matchStats(plays);
   const totals = matchStats(plays.map(byTeam));
@@ -33,10 +33,10 @@ export function BoxScore({ bundle, match }: { bundle: Bundle; match: MatchView }
   const players = (side: Side) => {
     const id = side === 'home' ? match.homeId : match.awayId;
     const roster = bundle.setup.teams.find((team) => team.id === id)?.players ?? [];
-    // Someone can be in the numbers with nothing to show: an intercepted QB while offense is off.
+    // Someone can be in the numbers with nothing to show: an intercepted QB without incompletions.
     return roster.flatMap((player) => {
       const line = stats.get(player.id);
-      const text = line ? statText(line, offense) : '';
+      const text = line ? statText(line, held) : '';
       return text ? [{ ...player, text }] : [];
     });
   };
@@ -80,7 +80,7 @@ export function BoxScore({ bundle, match }: { bundle: Bundle; match: MatchView }
             {SIDES.map((side) => (
               <div key={side} className="border-t border-ink/15 py-1">
                 <p className="break-words font-semibold">{sideName(bundle, match, side)}</p>
-                <p className="text-sm">{statText(totals.get(asTeam(side)) ?? emptyLine(), offense)}</p>
+                <p className="text-sm">{statText(totals.get(asTeam(side)) ?? emptyLine(), held)}</p>
               </div>
             ))}
           </section>

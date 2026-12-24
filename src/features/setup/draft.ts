@@ -81,10 +81,19 @@ function equal(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(right).length && keys.every((k) => equal(left[k], right[k]));
 }
 
+/**
+ * `incomplete` is left out where it only repeats `offense`, as in every setup from before the flag existed:
+ * digests of what was sent then still match.
+ */
+function flagsOf(s: Setup) {
+  const { incomplete, ...flags } = normalizeFlags(s.stats);
+  return incomplete === flags.offense ? flags : { ...flags, incomplete };
+}
+
 /** As the server stores it, leaving out the person ids it hands out itself. */
 const comparable = (s: Setup) => ({
   ...s,
-  stats: normalizeFlags(s.stats),
+  stats: flagsOf(s),
   teams: s.teams.map((team) => ({ ...team, players: team.players.map((p) => ({ ...p, personId: null })) })),
 });
 

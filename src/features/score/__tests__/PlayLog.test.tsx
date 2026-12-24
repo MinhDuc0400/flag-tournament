@@ -143,7 +143,7 @@ describe('play list', () => {
   });
 
   it('records nobody, not an unknown player, for what this level does not ask', async () => {
-    render(<Host flags={LEVELS.basic} />);
+    render(<Host flags={LEVELS.light} />);
     await tap(s.insertFirst);
     expect(screen.getByLabelText(s.field.type)).toHaveValue('pull');
     cleanup();

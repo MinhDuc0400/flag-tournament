@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/vi';
 import { db } from '@/score/db';
+import { context } from '@/score/__tests__/fakes';
 import { createAppUpdate, type AppUpdate } from '../pwa';
 import { UpdatePrompt } from '../UpdatePrompt';
 
@@ -118,7 +119,8 @@ function promptAt(path: string) {
 }
 
 async function storeMatch(status: 'scheduled' | 'live' | 'review' | 'final') {
-  await db.matches.put({ token: 'tok', status } as Parameters<typeof db.matches.put>[0]);
+  const row = { token: 'tok', status, live: null, ctx: context() };
+  await db.matches.put(row as Parameters<typeof db.matches.put>[0]);
 }
 
 describe('update prompt', () => {

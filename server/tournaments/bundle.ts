@@ -1,6 +1,7 @@
 /** Reads tournaments into bundles with a fixed number of queries, however many matches there are. */
 import { asc, eq, inArray } from 'drizzle-orm';
 import type { MatchView, OrganizerBundle, TournamentState } from '@/api/contract';
+import { readFlags } from '@/domain/statLevels';
 import type { Db } from '../db/client';
 import { matches, plays, referees, roster, teams, tournaments } from '../db/schema';
 
@@ -14,6 +15,7 @@ type PlayRecord = typeof plays.$inferSelect;
 export const stateOf = (row: TournamentRow): TournamentState =>
   row.deletedAt ? 'deleted' : row.archivedAt ? 'archived' : 'active';
 
+// Stored flags may predate `incomplete`; rows are upgraded here, where they become bundles.
 function matchView(row: MatchRow, rows: PlayRecord[]): MatchView {
   return {
     id: row.id,
@@ -30,9 +32,9 @@ function matchView(row: MatchRow, rows: PlayRecord[]): MatchView {
     refMainId: row.refMainId,
     refSideId: row.refSideId,
     status: row.status,
-    statsOverride: row.statsOverride,
+    statsOverride: row.statsOverride && readFlags(row.statsOverride),
     clockOverride: row.clockOverride,
-    live: row.live,
+    live: row.live && { ...row.live, stats: readFlags(row.live.stats) },
     manual: row.manual,
     plays: rows.map(({ id, ord, deleted, data }) => ({ id, ord, deleted, data })),
     lastPushAt: row.lastPushAt?.toISOString() ?? null,
@@ -102,6 +104,7 @@ export async function loadBundles(db: Db, list: TournamentRow[]): Promise<Organi
       state: stateOf(row),
       setup: {
         ...config,
+        stats: readFlags(config.stats),
         teams: (teamsOf.get(row.id) ?? []).map((team) => ({
           id: team.id,
           name: team.name,

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { OrganizerBundle, PatchMatchBody } from '@/api/contract';
 import { effectiveClock, effectiveFlags, type MatchView } from '@/domain/bundle';
 import { refConflicts } from '@/domain/schedule';
-import { LEVELS, levelOf } from '@/domain/statLevels';
+import { LEVEL_ORDER, LEVELS, levelOf } from '@/domain/statLevels';
 import type { StatFlags, StatLevel } from '@/domain/types';
 import { t } from '@/i18n/vi';
 import { ClockFields } from '@/features/shared/ClockFields';
@@ -120,7 +120,7 @@ export function MatchSettings({
               value={next.statsOverride ? levelOf(next.statsOverride) : 'default'}
               options={[
                 { value: 'default', label: t.info.byTournament },
-                ...(['points', 'basic', 'full'] as const).map((value) => ({
+                ...LEVEL_ORDER.map((value) => ({
                   value,
                   label: t.score.levels[value],
                 })),

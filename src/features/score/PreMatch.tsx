@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { ScoreContext } from '@/api/contract';
 import { newPeriod } from '@/domain/clock';
-import { isPointsOnly, LEVELS, levelOf } from '@/domain/statLevels';
+import { isPointsOnly, LEVEL_ORDER, LEVELS, levelOf } from '@/domain/statLevels';
 import type { ClockConfig, Side, StatLevel } from '@/domain/types';
 import { t } from '@/i18n/vi';
 import { primeBeep } from '@/lib/beep';
@@ -58,7 +58,7 @@ export function PreMatch({ token, ctx }: { token: string; ctx: ScoreContext }) {
   };
 
   const custom = levelOf(ctx.defaults.stats) === 'custom';
-  const levels = (['points', 'basic', 'full'] as const).map((level) => ({
+  const levels = LEVEL_ORDER.map((level) => ({
     value: level as StatLevel | 'custom',
     label: t.score.levels[level],
   }));

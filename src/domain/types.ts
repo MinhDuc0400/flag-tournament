@@ -1,8 +1,9 @@
 export type ID = string;
 export type Side = 'home' | 'away';
-export type StatKind = 'pull' | 'int' | 'sack' | 'offense' | 'pbu';
+/** `offense`: who caught or ran the ball. `incomplete`: incompletions, recorded only with `offense`. */
+export type StatKind = 'pull' | 'int' | 'sack' | 'offense' | 'incomplete' | 'pbu';
 export type StatFlags = Record<StatKind, boolean>;
-export type StatLevel = 'points' | 'basic' | 'full';
+export type StatLevel = 'points' | 'light' | 'basic' | 'full';
 export interface ClockConfig {
   periods: 1 | 2 | 3 | 4;
   periodMin: number;

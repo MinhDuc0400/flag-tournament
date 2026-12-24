@@ -4,6 +4,7 @@ import { nanoid } from 'nanoid';
 import { ApiError, NetworkError, type ScoreApi } from '@/api/client';
 import type { ApiErrorCode, PushBody, ScoreContext, ScoreSnapshot } from '@/api/contract';
 import { activePlays, byOrd } from '@/domain/play';
+import { readFlags } from '@/domain/statLevels';
 import type { ClockState, ID, LiveState, MatchStatus, PlayRow } from '@/domain/types';
 
 /** A push that has had no clear answer. It is resent exactly as it is until it gets one. */
@@ -71,7 +72,20 @@ export class ScoreDb extends Dexie {
   }
 }
 
+/** Rows stored before `incomplete` had its own flag. `pending` stays as it is: it is resent verbatim. */
+function upgraded(match: LocalMatch | undefined): LocalMatch | undefined {
+  // `get` of a row that is not there runs the hook too.
+  if (!match) return match;
+  const { ctx, live } = match;
+  return {
+    ...match,
+    ctx: { ...ctx, defaults: { ...ctx.defaults, stats: readFlags(ctx.defaults.stats) } },
+    live: live && { ...live, stats: readFlags(live.stats) },
+  };
+}
+
 export const db = new ScoreDb();
+db.matches.hook('reading', upgraded);
 
 export const isUnsent = (row: { rev: number; sentRev: number }): boolean => row.rev > row.sentRev;
 

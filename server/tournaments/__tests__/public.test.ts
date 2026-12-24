@@ -52,7 +52,7 @@ describe('publicBundle', () => {
   it('không cần đăng nhập; trả đủ dữ liệu giải với ETag theo rev', async () => {
     const res = await fetchPublic();
     expect(res.status).toBe(200);
-    expect(res.headers.get('etag')).toBe(`"${org.rev}"`);
+    expect(res.headers.get('etag')).toBe(`"v2-${org.rev}"`);
     expect(res.headers.get('cache-control')).toBe(CACHE);
     expect(res.headers.get('set-cookie')).toBeNull();
     const shown = (await res.json()) as Bundle;
@@ -94,6 +94,13 @@ describe('publicBundle', () => {
     expect(text.match(/"personId":(?!null)/)).toBeNull();
   });
 
+  it('a body cached before the flags changed shape is sent again', async () => {
+    const res = await fetchPublic(`"${org.rev}"`);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Bundle).setup.stats).toHaveProperty('incomplete');
+    expect((await fetchPublic(res.headers.get('etag')!)).status).toBe(304);
+  });
+
   it('slug sai: 404 và không được cache', async () => {
     for (const slug of ['nope', '%00']) {
       for (const tag of [undefined, '*']) {
@@ -106,7 +113,7 @@ describe('publicBundle', () => {
   });
 
   it('If-None-Match trùng: 304 thân rỗng, giữ ETag và Cache-Control', async () => {
-    const etag = `"${org.rev}"`;
+    const etag = `"v2-${org.rev}"`;
     for (const tag of [etag, `W/${etag}`, `"0", W/${etag}`, `"0",${etag}`, '*']) {
       const res = await fetchPublic(tag);
       expect([tag, res.status]).toEqual([tag, 304]);
@@ -123,7 +130,7 @@ describe('publicBundle', () => {
     for (const table of ['teams', 'roster', 'referees', 'matches', 'plays']) {
       await t.db.execute(sql.raw(`alter table ${table} rename to ${table}_gone`));
     }
-    expect((await fetchPublic(`"${org.rev}"`)).status).toBe(304);
+    expect((await fetchPublic(`"v2-${org.rev}"`)).status).toBe(304);
   });
 
   it('sau một push có play: ETag cũ nhận 200 với play mới', async () => {
@@ -131,7 +138,7 @@ describe('publicBundle', () => {
     await pushed(await push(t, token, body({ writerId: 'writer-secret', plays: [row('p2', td(), 2)] })));
     const res = await fetchPublic(etag);
     expect(res.status).toBe(200);
-    expect(res.headers.get('etag')).toBe(`"${org.rev + 1}"`);
+    expect(res.headers.get('etag')).toBe(`"v2-${org.rev + 1}"`);
     const shown = (await res.json()) as Bundle;
     expect(shown.rev).toBe(org.rev + 1);
     expect(shown.matches.find((m) => m.key === 'rr1')!.plays.map((p) => p.id)).toEqual(['p1', 'p2']);

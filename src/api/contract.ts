@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Bundle, MatchView } from '@/domain/bundle';
 import type { SlotRef } from '@/domain/schedule';
 import type { Setup } from '@/domain/setup';
+import { readFlags } from '@/domain/statLevels';
 import type {
   ClockConfig,
   ID,
@@ -77,15 +78,21 @@ const MAX_REFEREES = 50;
 /** Most play rows a match holds, and so the most one request carries. */
 export const MAX_PLAYS = 1000;
 
-export const StatFlagsSchema: z.ZodType<StatFlags> = z
+/**
+ * Also reads flags from before `incomplete` existed (old devices and drafts). The assertion only hides that
+ * the key may be missing on the way in.
+ */
+export const StatFlagsSchema = z
   .object({
     pull: z.boolean(),
     int: z.boolean(),
     sack: z.boolean(),
     offense: z.boolean(),
+    incomplete: z.boolean().optional(),
     pbu: z.boolean(),
   })
-  .strict();
+  .strict()
+  .transform(readFlags) as z.ZodType<StatFlags>;
 
 export const ClockConfigSchema: z.ZodType<ClockConfig> = z
   .object({

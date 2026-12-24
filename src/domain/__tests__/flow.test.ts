@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answer, asRunTd, begin, homeActions, xpPlay, type Ask, type FlowCtx, type Step } from '../flow';
-import { isPointsOnly, levelOf, LEVELS, normalizeFlags } from '../statLevels';
+import { isPointsOnly, LEVEL_ORDER, levelOf, LEVELS, normalizeFlags, readFlags } from '../statLevels';
 
 const c: FlowCtx = { flags: LEVELS.basic, offense: 'home', period: 1, qb: { home: 'q', away: 'z' } };
 const full: FlowCtx = { ...c, flags: LEVELS.full };
@@ -11,25 +11,40 @@ function askOf(step: Step): Ask {
 }
 
 describe('stat levels', () => {
+  const none = { pull: false, int: false, sack: false, offense: false, incomplete: false, pbu: false };
+  const light = { ...none, pull: true, int: true, sack: true };
+
   it('matches the spec table', () => {
     expect(LEVELS).toEqual({
-      points: { pull: false, int: false, sack: false, offense: false, pbu: false },
-      basic: { pull: true, int: true, sack: true, offense: false, pbu: false },
-      full: { pull: true, int: true, sack: true, offense: true, pbu: true },
+      points: none,
+      light,
+      basic: { ...light, offense: true },
+      full: { pull: true, int: true, sack: true, offense: true, incomplete: true, pbu: true },
     });
+    expect(LEVEL_ORDER).toEqual(['points', 'light', 'basic', 'full']);
   });
 
   it('names the level, or custom', () => {
-    expect(levelOf(LEVELS.points)).toBe('points');
-    expect(levelOf({ ...LEVELS.basic })).toBe('basic');
-    expect(levelOf({ ...LEVELS.full })).toBe('full');
-    expect(levelOf({ ...LEVELS.basic, sack: false })).toBe('custom');
+    for (const level of LEVEL_ORDER) expect(levelOf({ ...LEVELS[level] })).toBe(level);
+    expect(levelOf({ ...LEVELS.light, sack: false })).toBe('custom');
+    expect(levelOf({ ...LEVELS.light, pbu: true })).toBe('light');
     expect(levelOf({ ...LEVELS.basic, pbu: true })).toBe('basic');
   });
 
-  it('turns pbu off without offense', () => {
-    expect(normalizeFlags({ ...LEVELS.full, offense: false })).toEqual(LEVELS.basic);
+  it('records incompletions only with catches, and breakups only with incompletions', () => {
+    expect(normalizeFlags({ ...LEVELS.full, offense: false })).toEqual(light);
+    expect(normalizeFlags({ ...LEVELS.full, incomplete: false })).toEqual(LEVELS.basic);
     expect(normalizeFlags(LEVELS.full)).toEqual(LEVELS.full);
+  });
+
+  it('reads flags stored before incompletions had their own flag', () => {
+    const oldBasic = { pull: true, int: true, sack: true, offense: false, pbu: false };
+    const oldFull = { ...oldBasic, offense: true, pbu: true };
+    expect(levelOf(readFlags(oldBasic))).toBe('light');
+    expect(levelOf(readFlags(oldFull))).toBe('full');
+    expect(readFlags({ ...oldFull, pbu: false }).incomplete).toBe(true);
+    expect(readFlags(LEVELS.basic)).toEqual(LEVELS.basic);
+    expect(readFlags(LEVELS.light)).toEqual(LEVELS.light);
   });
 
   it('detects points only', () => {
@@ -40,9 +55,10 @@ describe('stat levels', () => {
 
 describe('homeActions', () => {
   it('lists the buttons for the flags', () => {
-    expect(homeActions(LEVELS.basic)).toEqual(['pull', 'td', 'int', 'sack', 'more']);
+    expect(homeActions(LEVELS.light)).toEqual(['pull', 'td', 'int', 'sack', 'more']);
+    expect(homeActions(LEVELS.basic)).toEqual(['catch', 'td', 'run', 'int', 'sack', 'more']);
     expect(homeActions(LEVELS.full)).toEqual(['catch', 'td', 'incomplete', 'run', 'int', 'sack', 'more']);
-    expect(homeActions({ ...LEVELS.basic, sack: false })).toEqual(['pull', 'td', 'int', 'more']);
+    expect(homeActions({ ...LEVELS.light, sack: false })).toEqual(['pull', 'td', 'int', 'more']);
     expect(homeActions(LEVELS.points)).toEqual(['td', 'more']);
   });
 });
@@ -103,6 +119,16 @@ describe('catch and run', () => {
   it.each(['catch', 'run'] as const)('%s skips the pull question when pulls are off', (action) => {
     const first = askOf(begin(action, { ...c, flags: { ...LEVELS.full, pull: false } }));
     expect(answer(first, 'a')).toMatchObject({ done: { r: 'a', d: 'out' } });
+  });
+
+  it('takes three choices at the basic level, and an unknown does not lose the other answer', () => {
+    const receiver = askOf(begin('catch', c));
+    const puller = askOf(answer(receiver, 'a'));
+    expect(answer(puller, 'out')).toEqual({
+      done: { type: 'catch', side: 'home', period: 1, r: 'a', d: 'out', passer: 'q' },
+    });
+    expect(answer(puller, 'unknown')).toMatchObject({ done: { r: 'a', d: null } });
+    expect(answer(askOf(answer(receiver, 'unknown')), 'x')).toMatchObject({ done: { r: null, d: 'x' } });
   });
 
   it('records the passer, even when the QB catches', () => {

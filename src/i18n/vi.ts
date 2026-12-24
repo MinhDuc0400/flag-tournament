@@ -78,7 +78,7 @@ export const t = {
     qbOf: (team: string) => `QB ${team}`,
     unknownPlayer: 'Chưa rõ ai',
     level: 'Mức stats',
-    levels: { points: 'Chỉ điểm', basic: 'Cơ bản', full: 'Đầy đủ', custom: 'Theo giải' },
+    levels: { points: 'Chỉ điểm', light: 'Gọn', basic: 'Cơ bản', full: 'Đầy đủ', custom: 'Theo giải' },
     clockRules: 'Luật giờ',
     periods: 'Số hiệp',
     periodMin: 'Phút mỗi hiệp',
@@ -282,6 +282,7 @@ export const t = {
     names: {
       passTd: 'TD ném',
       td: 'TD ghi được',
+      catch: 'Bắt bóng',
       points: 'Tổng điểm',
       pull: 'Flag pull',
       int: 'Interception',
@@ -594,8 +595,9 @@ export const t = {
         pull: 'Flag pull',
         int: 'Interception',
         sack: 'Sack',
-        offense: 'Từng play tấn công: bắt được, ném trượt, chạy',
-        pbu: 'Phá bóng (cần bật dòng trên)',
+        offense: 'Người bắt, người chạy',
+        incomplete: 'Ném trượt (cần bật dòng trên)',
+        pbu: 'Phá bóng (cần bật Ném trượt)',
       },
     },
     review: {

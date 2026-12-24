@@ -22,9 +22,9 @@ export type Ask =
 export type Step = { ask: Ask } | { done: Play };
 
 export function homeActions(flags: StatFlags): Action[] {
-  // With offensive plays on, the pull is asked inside catch and run.
+  // With catches and runs on, the pull is asked inside them.
   const actions: Action[] = flags.offense
-    ? ['catch', 'td', 'incomplete', 'run']
+    ? ['catch', 'td', ...(flags.incomplete ? (['incomplete'] as const) : []), 'run']
     : flags.pull
       ? ['pull', 'td']
       : ['td'];

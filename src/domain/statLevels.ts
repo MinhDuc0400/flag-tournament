@@ -1,22 +1,44 @@
 import type { StatFlags, StatKind, StatLevel } from './types';
 
+const NONE: StatFlags = {
+  pull: false,
+  int: false,
+  sack: false,
+  offense: false,
+  incomplete: false,
+  pbu: false,
+};
+const DEFENSE: StatFlags = { ...NONE, pull: true, int: true, sack: true };
+
 export const LEVELS: Record<StatLevel, StatFlags> = {
-  points: { pull: false, int: false, sack: false, offense: false, pbu: false },
-  basic: { pull: true, int: true, sack: true, offense: false, pbu: false },
-  full: { pull: true, int: true, sack: true, offense: true, pbu: true },
+  points: NONE,
+  light: DEFENSE,
+  basic: { ...DEFENSE, offense: true },
+  full: { ...DEFENSE, offense: true, incomplete: true, pbu: true },
 };
 
-const KINDS: StatKind[] = ['pull', 'int', 'sack', 'offense', 'pbu'];
+/** From the least recorded to the most, as the level pickers list them. */
+export const LEVEL_ORDER: StatLevel[] = ['points', 'light', 'basic', 'full'];
 
-/** Pass breakups are only recorded together with offensive plays. */
+const KINDS = Object.keys(NONE) as StatKind[];
+
+/** Flags as they may have been stored before `incomplete` existed. */
+export type StoredFlags = Omit<StatFlags, 'incomplete'> & { incomplete?: boolean };
+
+/** `offense` used to mean every offensive play, incompletions included. */
+export function readFlags(f: StoredFlags): StatFlags {
+  return { ...f, incomplete: f.incomplete ?? f.offense };
+}
+
+/** Incompletions are only recorded together with catches, pass breakups only with incompletions. */
 export function normalizeFlags(f: StatFlags): StatFlags {
-  return { ...f, pbu: f.offense && f.pbu };
+  const incomplete = f.offense && f.incomplete;
+  return { ...f, incomplete, pbu: incomplete && f.pbu };
 }
 
 export function levelOf(f: StatFlags): StatLevel | 'custom' {
   const flags = normalizeFlags(f);
-  const levels: StatLevel[] = ['points', 'basic', 'full'];
-  return levels.find((level) => KINDS.every((k) => LEVELS[level][k] === flags[k])) ?? 'custom';
+  return LEVEL_ORDER.find((level) => KINDS.every((k) => LEVELS[level][k] === flags[k])) ?? 'custom';
 }
 
 export function isPointsOnly(f: StatFlags): boolean {

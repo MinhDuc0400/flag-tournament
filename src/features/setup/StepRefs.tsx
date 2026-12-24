@@ -1,6 +1,6 @@
 /** Referees and which stats are recorded. */
 import { useState, type FormEvent } from 'react';
-import { LEVELS, levelOf } from '@/domain/statLevels';
+import { LEVEL_ORDER, LEVELS, levelOf } from '@/domain/statLevels';
 import type { StatKind, StatLevel } from '@/domain/types';
 import { t } from '@/i18n/vi';
 import { Button } from '@/ui/Button';
@@ -9,7 +9,9 @@ import { inputClass, newId } from './inputs';
 import type { StepProps } from './types';
 
 const MAX_REFEREES = 50;
-const KINDS: StatKind[] = ['pull', 'int', 'sack', 'offense', 'pbu'];
+const KINDS: StatKind[] = ['pull', 'int', 'sack', 'offense', 'incomplete', 'pbu'];
+/** The flag each of these is recorded together with. */
+const NEEDS: Partial<Record<StatKind, StatKind>> = { incomplete: 'offense', pbu: 'incomplete' };
 
 export function StepRefs({ setup, update }: StepProps) {
   const [name, setName] = useState('');
@@ -86,7 +88,7 @@ export function StepRefs({ setup, update }: StepProps) {
         <Segmented<StatLevel | 'custom'>
           label={t.setup.refs.stats}
           value={level}
-          options={(['points', 'basic', 'full'] as const).map((value) => ({
+          options={LEVEL_ORDER.map((value) => ({
             value,
             label: t.score.levels[value],
           }))}
@@ -96,18 +98,21 @@ export function StepRefs({ setup, update }: StepProps) {
           <p className="self-start rounded-md bg-pick px-2 py-1 text-sm font-bold">{t.setup.refs.custom}</p>
         )}
         <p className="text-sm">{t.setup.refs.always}</p>
-        {KINDS.map((kind) => (
-          <label key={kind} className="flex min-h-[46px] items-center gap-3 rounded-[10px] bg-soft px-3">
-            <input
-              type="checkbox"
-              className="h-5 w-5 shrink-0 accent-ink"
-              checked={setup.stats[kind]}
-              disabled={kind === 'pbu' && !setup.stats.offense}
-              onChange={(e) => update((s) => ({ ...s, stats: { ...s.stats, [kind]: e.target.checked } }))}
-            />
-            <span className="min-w-0 py-1">{t.setup.refs.flags[kind]}</span>
-          </label>
-        ))}
+        {KINDS.map((kind) => {
+          const needs = NEEDS[kind];
+          return (
+            <label key={kind} className="flex min-h-[46px] items-center gap-3 rounded-[10px] bg-soft px-3">
+              <input
+                type="checkbox"
+                className="h-5 w-5 shrink-0 accent-ink"
+                checked={setup.stats[kind]}
+                disabled={needs !== undefined && !setup.stats[needs]}
+                onChange={(e) => update((s) => ({ ...s, stats: { ...s.stats, [kind]: e.target.checked } }))}
+              />
+              <span className="min-w-0 py-1">{t.setup.refs.flags[kind]}</span>
+            </label>
+          );
+        })}
       </section>
     </>
   );

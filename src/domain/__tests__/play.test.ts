@@ -31,7 +31,7 @@ const cfg: ClockConfig = {
 const live: LiveState = {
   first: 'home',
   startQb: { home: 'q1', away: null },
-  stats: { pull: true, int: true, sack: true, offense: false, pbu: false },
+  stats: { pull: true, int: true, sack: true, offense: false, incomplete: false, pbu: false },
   clock: cfg,
   clockState: { runningSince: null, remainingMs: 900_000 },
   breakUntil: null,

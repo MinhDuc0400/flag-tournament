@@ -167,15 +167,15 @@ const match = (id: ID, plays: Play[], over: Partial<StatMatch> = {}): StatMatch 
   id,
   label: id,
   teamIds: ['A', 'B'],
-  flags: LEVELS.basic,
+  flags: LEVELS.light,
   manual: false,
   plays,
   ...over,
 });
 const times = (n: number, p: Play): Play[] => Array.from({ length: n }, () => p);
-const boardsOf = (matches: StatMatch[], flags = LEVELS.basic) =>
+const boardsOf = (matches: StatMatch[], flags = LEVELS.light) =>
   leaderboards(matches, teamOf, flags, DEFAULT_MVP);
-function board(matches: StatMatch[], key: BoardKey, flags = LEVELS.basic) {
+function board(matches: StatMatch[], key: BoardKey, flags = LEVELS.light) {
   const found = boardsOf(matches, flags).find((b) => b.key === key);
   if (!found) throw new Error(`no board ${key}`);
   return found;
@@ -199,13 +199,16 @@ describe('leaderboards', () => {
   it('leaves out players whose value is zero or negative', () => {
     const m = match('m1', [mk('pull', { d: 'x' }), mk('sack', { d: 'y' })]);
     expect(board([m], 'pull').rows.map((r) => r.playerId)).toEqual(['x']);
-    const negative = leaderboards([m], teamOf, LEVELS.basic, { ...DEFAULT_MVP, pull: -1 });
+    const negative = leaderboards([m], teamOf, LEVELS.light, { ...DEFAULT_MVP, pull: -1 });
     expect(negative.find((b) => b.key === 'mvp')?.rows.map((r) => r.playerId)).toEqual(['y']);
   });
 
   it('keeps board order and drops boards the tournament does not record', () => {
     expect(boardsOf([]).map((b) => b.key)).toEqual(['passTd', 'td', 'points', 'pull', 'int', 'sack', 'mvp']);
     expect(boardsOf([], LEVELS.points).map((b) => b.key)).toEqual(['passTd', 'td', 'points', 'mvp']);
+    const all = ['passTd', 'td', 'catch', 'points', 'pull', 'int', 'sack', 'mvp'];
+    expect(boardsOf([], LEVELS.basic).map((b) => b.key)).toEqual(all);
+    expect(boardsOf([], LEVELS.full).map((b) => b.key)).toEqual(all);
   });
 
   it('lists manual matches as missing everywhere but still counts their plays', () => {
@@ -252,5 +255,45 @@ describe('leaderboards', () => {
     const matches = [match('m1', [td]), match('m2', times(2, td), { flags: LEVELS.points })];
     expect(board(matches, 'mvp').rows).toMatchObject([{ value: 18, perMatch: 6 }]);
     expect(board(matches, 'td').rows).toMatchObject([{ value: 3, perMatch: 1.5 }]);
+  });
+
+  it('counts catches, TD catches included, from the matches that record them', () => {
+    const caught = mk('catch', { r: 'a', d: 'out', passer: 'b' });
+    const passTd = mk('td', { r: 'a', passer: 'b' });
+    const xp = mk('xp', { points: 1, r: 'a' });
+    const matches = [
+      match('basic', [caught, passTd, xp], { flags: LEVELS.basic }),
+      match('light', [passTd], { flags: LEVELS.light }),
+      match('typed', [caught], { flags: LEVELS.basic, manual: true }),
+    ];
+    const b = board(matches, 'catch', LEVELS.basic);
+    expect(b.rows).toMatchObject([{ playerId: 'a', value: 2, perMatch: 2 }]);
+    expect(b.missing).toEqual(['light', 'typed']);
+  });
+
+  it('leaves a player whose catches were all unrecorded off the catches board', () => {
+    const passTd = mk('td', { r: 'a', passer: 'b' });
+    expect(board([match('m1', [passTd])], 'catch', LEVELS.basic).rows).toEqual([]);
+  });
+
+  it('does not miss a match for the MVP over catches or incompletions', () => {
+    const matches = [match('m1', [])];
+    expect(board(matches, 'mvp', LEVELS.basic).missing).toEqual([]);
+    // Without breakups the full tournament lacks a number the MVP score uses.
+    expect(board(matches, 'mvp', LEVELS.full).missing).toEqual(['m1']);
+    expect(board([match('m2', [], { flags: LEVELS.basic })], 'mvp', LEVELS.full).missing).toEqual(['m2']);
+  });
+
+  it('scores the MVP the same whatever the tournament records', () => {
+    const plays = [mk('catch', { r: 'a', d: 'x', passer: 'b' }), mk('td', { r: 'a', passer: 'b' })];
+    const values = [LEVELS.light, LEVELS.basic].map((flags) =>
+      board([match('m1', plays, { flags })], 'mvp', flags).rows.map((r) => [r.playerId, r.value]),
+    );
+    expect(values[1]).toEqual(values[0]);
+    expect(values[0]).toEqual([
+      ['a', 6],
+      ['b', 4],
+      ['x', 1],
+    ]);
   });
 });

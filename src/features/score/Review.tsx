@@ -43,12 +43,13 @@ export function Review({ token, stage, teams, live, rows, confirmed, readOnly }:
   const stats = matchStats(plays);
   const unknown = unknownCount(plays);
   const confirmable = canConfirm(stage, plays);
-  // Someone can be in the numbers with nothing to show: an intercepted QB while offense is off.
+  // Someone can be in the numbers with nothing to show: an intercepted QB without incompletions.
+  const held = { carries: live.stats.offense, incompletes: live.stats.incomplete };
   const lines = SIDES.map((side) => ({
     side,
     players: teams[side].players.flatMap((player) => {
       const line = stats.get(player.id);
-      const text = line ? statText(line, live.stats.offense) : '';
+      const text = line ? statText(line, held) : '';
       return text ? [{ ...player, text }] : [];
     }),
   })).filter(({ players }) => players.length > 0);

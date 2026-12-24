@@ -147,9 +147,10 @@ describe('BoxScore', () => {
   });
 
   it.each([
-    ['basic', false],
-    ['full', true],
-  ] as const)('at %s, shows completions and catches only when recorded', (level, recorded) => {
+    ['light', false, false],
+    ['basic', true, false],
+    ['full', true, true],
+  ] as const)('at %s, shows completions and catches only when recorded', (level, carries, incompletes) => {
     const bundle = withMatch(makeBundle(), 'rr1', {
       status: 'final',
       statsOverride: LEVELS[level],
@@ -159,13 +160,13 @@ describe('BoxScore', () => {
     const totals = screen.getByRole('region', { name: t.box.totals });
     const passer = screen.getByText('#1 Người 11').parentElement!;
     const scorer = screen.getByText('#2 Người 12').parentElement!;
-    for (const [element, text] of [
-      [totals, t.score.stats.passing(1, 1)],
-      [totals, t.score.stats.catches(1)],
-      [totals, t.score.stats.runs(1)],
-      [passer, t.score.stats.passing(1, 1)],
-      [scorer, t.score.stats.catches(1)],
-      [scorer, t.score.stats.runs(1)],
+    for (const [element, text, recorded] of [
+      [totals, t.score.stats.passing(1, 1), incompletes],
+      [totals, t.score.stats.catches(1), carries],
+      [totals, t.score.stats.runs(1), carries],
+      [passer, t.score.stats.passing(1, 1), incompletes],
+      [scorer, t.score.stats.catches(1), carries],
+      [scorer, t.score.stats.runs(1), carries],
     ] as const) {
       if (recorded) expect(element).toHaveTextContent(text);
       else expect(element).not.toHaveTextContent(text);
@@ -178,7 +179,7 @@ describe('BoxScore', () => {
     const int: Play = { type: 'int', side: 'home', period: 1, d: 't2-2', passer: 't1-1' };
     const bundle = withMatch(makeBundle(), 'rr1', {
       status: 'final',
-      statsOverride: LEVELS.basic,
+      statsOverride: LEVELS.light,
       plays: rows(int),
     });
     render(<BoxScore bundle={bundle} match={bundle.matches[0]!} />);

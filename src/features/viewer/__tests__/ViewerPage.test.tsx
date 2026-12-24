@@ -159,7 +159,7 @@ describe('viewer', () => {
 
   it('shows every recorded number of a player, from confirmed matches', async () => {
     served = day();
-    served.setup.stats = { pull: true, int: true, sack: true, offense: true, pbu: true };
+    served.setup.stats = LEVELS.full;
     open('/v/abc/p/t1-1');
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('#1 Người 11');
     expect(screen.getByText(t.view.confirmedOnly)).toBeInTheDocument();
@@ -173,7 +173,7 @@ describe('viewer', () => {
   });
 
   it('leaves out completion, breakups and the stats the tournament does not record', async () => {
-    served.setup.stats = { pull: false, int: false, sack: false, offense: false, pbu: false };
+    served.setup.stats = LEVELS.points;
     open('/v/abc/p/t1-1');
     const numbers = await screen.findByRole('region', { name: t.view.numbers });
     for (const label of [t.view.completion, t.view.pbus, t.boards.names.pull, t.boards.names.sack]) {
@@ -182,23 +182,42 @@ describe('viewer', () => {
   });
 
   it.each([
+    ['light', false],
+    ['basic', true],
+    ['full', true],
+  ] as const)('at %s, lists catches per match only when recorded', async (level, carries) => {
+    served.setup.stats = LEVELS.full;
+    served = withMatch(served as OrganizerBundle, 'rr1', { statsOverride: LEVELS[level] });
+    open('/v/abc/p/t1-2');
+    const matches = await screen.findByRole('region', { name: t.view.perMatch });
+    if (carries) expect(matches).toHaveTextContent(t.score.stats.catches(1));
+    else expect(matches).not.toHaveTextContent(t.score.stats.catches(1));
+    // The grid on top counts the same matches.
+    const numbers = screen.getByRole('region', { name: t.view.numbers });
+    expect(numbers).toHaveTextContent(`${t.view.catches}${carries ? 1 : 0}`);
+  });
+
+  it.each([
     ['basic', false],
     ['full', true],
-  ] as const)(
-    'at %s, lists completions and catches per match only when recorded',
-    async (level, recorded) => {
-      served.setup.stats = LEVELS.full;
-      served = withMatch(served as OrganizerBundle, 'rr1', { statsOverride: LEVELS[level] });
-      open('/v/abc/p/t1-2');
-      const matches = await screen.findByRole('region', { name: t.view.perMatch });
-      if (recorded) expect(matches).toHaveTextContent(t.score.stats.catches(1));
-      else expect(matches).not.toHaveTextContent(t.score.stats.catches(1));
-      // The grid on top counts the same matches.
-      expect(screen.getByRole('region', { name: t.view.numbers })).toHaveTextContent(
-        `${t.view.catches}${recorded ? 1 : 0}`,
-      );
-    },
-  );
+  ] as const)('in a %s tournament, shows the percentage only with incompletions', async (level, shown) => {
+    served = day();
+    served.setup.stats = LEVELS[level];
+    open('/v/abc/p/t1-1');
+    const numbers = await screen.findByRole('region', { name: t.view.numbers });
+    expect(numbers).toHaveTextContent(t.view.catches);
+    if (shown) expect(numbers).toHaveTextContent(t.view.completion);
+    else expect(numbers).not.toHaveTextContent(t.view.completion);
+  });
+
+  it('shows catches and the percentage from a match that records more than the tournament', async () => {
+    served = withMatch(day() as OrganizerBundle, 'rr1', { statsOverride: LEVELS.full });
+    served.setup.stats = LEVELS.light;
+    open('/v/abc/p/t1-1');
+    const numbers = await screen.findByRole('region', { name: t.view.numbers });
+    expect(numbers).toHaveTextContent(t.view.catches);
+    expect(numbers).toHaveTextContent(t.view.completion);
+  });
 
   it('says so for an unknown player or match', async () => {
     const router = open('/v/abc/p/nobody');

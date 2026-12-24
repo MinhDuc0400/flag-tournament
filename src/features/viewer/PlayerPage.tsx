@@ -12,9 +12,11 @@ import { BackButton } from './BackButton';
 import { useViewerBundle } from './ViewerLayout';
 
 /** Each number the tournament records, by name. */
-function numbers(bundle: Bundle, { total, offense }: PlayerRecord) {
+function numbers(bundle: Bundle, { total, offense, matches }: PlayerRecord) {
   const flags = bundle.setup.stats;
   const { completions, attempts, catches, runs } = offense;
+  // A single match may record more than the tournament does.
+  const carries = flags.offense || matches.some((m) => m.recorded.carries);
   const list: ([string, string | number, string?] | false)[] = [
     [t.boards.names.passTd, total.passTd],
     [t.boards.names.td, tds(total), t.boards.tdKinds(total.catchTd, total.runTd, total.defTd)],
@@ -23,13 +25,13 @@ function numbers(bundle: Bundle, { total, offense }: PlayerRecord) {
     flags.pull && [t.boards.names.pull, total.pulls],
     flags.int && [t.boards.names.int, total.ints],
     flags.sack && [t.boards.names.sack, total.sacks],
-    flags.offense && [t.view.catches, catches],
-    flags.offense && [t.view.runs, runs],
-    flags.offense &&
-      attempts > 0 && [
-        t.view.completion,
-        t.view.rate(Math.round((completions / attempts) * 100), completions, attempts),
-      ],
+    carries && [t.view.catches, catches],
+    carries && [t.view.runs, runs],
+    // Attempts are only counted in matches that record incompletions.
+    attempts > 0 && [
+      t.view.completion,
+      t.view.rate(Math.round((completions / attempts) * 100), completions, attempts),
+    ],
     flags.pbu && [t.view.pbus, total.pbus],
     [t.view.mvpScore, comma(String(mvpScore(total, bundle.setup.mvp)))],
   ];
@@ -41,7 +43,7 @@ function Matches({ bundle, record }: { bundle: Bundle; record: PlayerRecord }) {
   if (record.matches.length === 0) return <p>{t.view.noMatch}</p>;
   return (
     <ul>
-      {record.matches.map(({ match, line, incomplete, offense }) => {
+      {record.matches.map(({ match, line, incomplete, recorded }) => {
         const score = shownScore(match)!;
         const side = match.homeId === record.teamId ? 'away' : 'home';
         const own = side === 'away' ? 'home' : 'away';
@@ -51,7 +53,7 @@ function Matches({ bundle, record }: { bundle: Bundle; record: PlayerRecord }) {
               <span className="block break-words font-semibold">
                 {matchName(match)} · {sideName(bundle, match, side)} · {score[own]}–{score[side]}
               </span>
-              <span className="block text-sm">{statText(line, offense) || t.view.nothing}</span>
+              <span className="block text-sm">{statText(line, recorded) || t.view.nothing}</span>
               {incomplete && (
                 <span className="block text-sm font-semibold text-[#8a5a00]">{t.view.incomplete}</span>
               )}

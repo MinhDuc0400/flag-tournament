@@ -32,7 +32,7 @@ const shows = (text: string | RegExp) => screen.findByText(text);
 const score = (team: string, points: number) => findButton(new RegExp(`${team}.*: ${points} điểm`));
 const pull: Play = { type: 'pull', side: 'home', period: 1, d: 'a4' };
 
-describe('basic level', () => {
+describe('light level', () => {
   it('records a flag pull by a defender in two taps', async () => {
     renderScore(makeServer());
     await tap(t.score.actions.pull);

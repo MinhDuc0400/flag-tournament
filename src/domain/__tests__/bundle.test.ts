@@ -125,13 +125,33 @@ describe('playerRecord', () => {
   const miss: Play = { type: 'incomplete', d: 'none', passer: 't1-p', side: 'home', period: 1 };
   const pass: Play = { type: 'td', r: null, passer: 't1-p', side: 'home', period: 1 };
 
+  it('takes the passing numbers from the matches with incompletions only', () => {
+    const caught: Play = { type: 'catch', r: 't1-p', d: 'out', passer: 't1-p', side: 'home', period: 1 };
+    const run: Play = { type: 'run', r: 't1-p', d: 'out', side: 'home', period: 1 };
+    const record = playerRecord(
+      {
+        ...bundle(
+          match('a', 'rr', { plays: rows(caught, run) }),
+          match('b', 'rr', { statsOverride: LEVELS.full, plays: rows(caught, miss) }),
+        ),
+        setup: { ...setup, stats: LEVELS.basic },
+      },
+      't1-p',
+    )!;
+    expect(record.offense).toEqual({ completions: 1, attempts: 2, catches: 2, runs: 1 });
+    expect(record.matches.map((m) => m.recorded)).toEqual([
+      { carries: true, incompletes: false },
+      { carries: true, incompletes: true },
+    ]);
+  });
+
   it('sums confirmed matches, counting offensive plays only where the match recorded them', () => {
     const full = { ...setup, stats: LEVELS.full };
     const record = playerRecord(
       {
         ...bundle(
           match('a', 'rr', { plays: rows(pass, miss) }),
-          match('b', 'rr', { statsOverride: LEVELS.basic, plays: rows(pass) }),
+          match('b', 'rr', { statsOverride: LEVELS.light, plays: rows(pass) }),
           match('c', 'rr', { manual: { home: 6, away: 0 } }),
           match('d', 'rr', { status: 'review', plays: rows(pass) }),
           match('e', 'rr', { homeId: 't3', awayId: 't4' }),
@@ -144,10 +164,12 @@ describe('playerRecord', () => {
     expect(record.player.id).toBe('t1-p');
     expect(record.total.passTd).toBe(2);
     expect(record.offense).toEqual({ completions: 1, attempts: 2, catches: 0, runs: 0 });
-    expect(record.matches.map((m) => [m.match.id, m.incomplete, m.offense])).toEqual([
-      ['a', false, true],
-      ['b', true, false],
-      ['c', true, false],
+    const yes = { carries: true, incompletes: true };
+    const no = { carries: false, incompletes: false };
+    expect(record.matches.map((m) => [m.match.id, m.incomplete, m.recorded])).toEqual([
+      ['a', false, yes],
+      ['b', true, no],
+      ['c', true, no],
     ]);
   });
 

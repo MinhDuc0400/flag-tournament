@@ -27,7 +27,7 @@ describe('before the match', () => {
     await tap('Sao Đỏ');
     fireEvent.change(screen.getByLabelText(s.qbOf('Cá Mập')), { target: { value: '' } });
     await tap(s.begin);
-    expect(await findButton(s.actions.pull)).toBeInTheDocument();
+    expect(await findButton(s.actions.catch)).toBeInTheDocument();
     expect(await live()).toMatchObject({ first: 'away', startQb: { home: null, away: 'a9' } });
     expect((await live())?.clockState.runningSince).not.toBeNull();
     expect(primeBeep).toHaveBeenCalled();

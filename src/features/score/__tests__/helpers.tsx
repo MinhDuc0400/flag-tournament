@@ -45,7 +45,7 @@ export function makeServer(
     ctx?: Partial<ScoreContext>;
   } = {},
 ): FakeServer {
-  const { level = 'basic', status = 'live', plays = [] } = opts;
+  const { level = 'light', status = 'live', plays = [] } = opts;
   const server = new FakeServer();
   server.ctx = { ...context(), home, away, ...opts.ctx };
   const rows: PlayRow[] = plays.map((data, i) => ({ id: `p${i + 1}`, ord: i + 1, deleted: false, data }));

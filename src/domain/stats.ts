@@ -145,7 +145,7 @@ export function mvpScore(l: StatLine, w: MvpWeights): number {
   return Math.round(score * 1000) / 1000;
 }
 
-export type BoardKey = 'passTd' | 'td' | 'points' | 'pull' | 'int' | 'sack' | 'mvp';
+export type BoardKey = 'passTd' | 'td' | 'catch' | 'points' | 'pull' | 'int' | 'sack' | 'mvp';
 /** Finished matches only. */
 export interface StatMatch {
   id: ID;
@@ -176,6 +176,8 @@ interface BoardDef {
   shown: (tournament: StatFlags) => boolean;
   /** Whether a non-manual match with `match` flags records this stat. */
   records: (match: StatFlags, tournament: StatFlags) => boolean;
+  /** The value counts only the matches that record the stat: others hold some of it, not all. */
+  recordedOnly?: boolean;
 }
 
 const always = (): boolean => true;
@@ -189,6 +191,14 @@ const flagged = (key: 'pull' | 'int' | 'sack', value: BoardDef['value']): BoardD
 const BOARDS: BoardDef[] = [
   { key: 'passTd', value: (l) => l.passTd, shown: always, records: always },
   { key: 'td', value: tds, shown: always, records: always },
+  {
+    key: 'catch',
+    value: (l) => l.catches,
+    shown: (t) => t.offense,
+    records: (m) => m.offense,
+    // TD catches are known at every level; on their own they would not compare with a full count.
+    recordedOnly: true,
+  },
   { key: 'points', value: points, shown: always, records: always },
   flagged('pull', (l) => l.pulls),
   flagged('int', (l) => l.ints),
@@ -197,7 +207,8 @@ const BOARDS: BoardDef[] = [
     key: 'mvp',
     value: mvpScore,
     shown: always,
-    records: (m, t) => (Object.keys(t) as (keyof StatFlags)[]).every((k) => !t[k] || m[k]),
+    // Only the stats the score uses: a match without catches or incompletions lacks nothing for it.
+    records: (m, t) => (['pull', 'int', 'sack', 'pbu'] as const).every((k) => !t[k] || m[k]),
   },
 ];
 
@@ -237,11 +248,11 @@ export function leaderboards(
     const recordedTotals = sumLines(recorded.map((p) => p.lines));
 
     const rows = [...totals].flatMap(([playerId, line]) => {
-      const value = def.value(line, w);
+      const counted = def.value(recordedTotals.get(playerId) ?? emptyLine(), w);
+      const value = def.recordedOnly ? counted : def.value(line, w);
       if (value <= 0) return [];
       const teamId = teamOf(playerId);
       const teamMatches = recorded.filter((p) => p.match.teamIds.includes(teamId)).length;
-      const counted = def.value(recordedTotals.get(playerId) ?? emptyLine(), w);
       const perMatch = teamMatches === 0 ? 0 : counted / teamMatches;
       return [{ playerId, teamId, value, perMatch, line }];
     });

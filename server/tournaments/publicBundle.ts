@@ -104,7 +104,8 @@ export function publicBundle(db: Db, slug: string, ifNoneMatch: string | null): 
     const [row] = await tx.select().from(tournaments).where(eq(tournaments.viewSlug, slug));
     // A deleted tournament looks like no tournament, whatever the caller has cached.
     if (!row || row.deletedAt) return notFound();
-    const etag = `"${row.rev}"`;
+    // `v2`: the body changed shape at the same revision (`incomplete`), so earlier tags must not match.
+    const etag = `"v2-${row.rev}"`;
     const headers = { etag, 'cache-control': CACHE_CONTROL };
     if (alreadyHas(ifNoneMatch, etag)) return new Response(null, { status: 304, headers });
     return json(toPublic(await loadBundle(tx, row)), 200, headers);
