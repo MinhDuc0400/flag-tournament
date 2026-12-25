@@ -16,23 +16,10 @@ gian. Không dán giá trị bí mật vào repo hay vào chat.
 `<domain>` là domain **production** của app, ví dụ `ten-app.vercel.app`. Không thêm `FLAGT_TEST_AUTH` hay
 `FLAGT_PGLITE` lên Vercel, hai biến này chỉ để test trên máy.
 
-## 1. Đưa code lên GitHub
+## 1. Code trên GitHub
 
-1. Trên GitHub, tạo repo mới, chọn **Private**, để trống (không thêm README).
-2. Mở **Terminal** (bấm `Cmd + Space`, gõ `Terminal`, Enter).
-3. Đăng nhập GitHub. Mật khẩu tài khoản không dùng để push được. Chạy `gh auth login`, chọn **GitHub.com**, **HTTPS**,
-   đồng ý dùng cho Git, rồi **Login with a web browser** và làm theo trên trình duyệt. Nếu báo không có lệnh `gh`, cài từ
-   cli.github.com trước.
-4. Chạy lần lượt (nhánh `main` chưa có code app nên phải gộp `feat/mvp` vào). Ở bước sau dùng địa chỉ repo dạng
-   `https://github.com/...`:
-
-```bash
-cd /Users/ducnguyen/code/flag-tournament
-git checkout main
-git merge feat/mvp
-git remote add origin <địa chỉ repo vừa tạo>
-git push -u origin main
-```
+Code đã ở https://github.com/MinhDuc0400/flag-tournament, nhánh `main`. Repo này **public**: không đưa khóa hay
+connection string vào code. Mỗi lần push lên `main`, Vercel tự build, chạy migration rồi đưa bản mới lên production.
 
 ## 2. Tạo database Neon
 
