@@ -228,6 +228,7 @@ export function TeamEditor({
         <ConfirmSheet
           title={t.setup.team.removeTitle}
           question={`${t.setup.team.remove(`#${removing.jersey} ${removing.name}`)}?`}
+          danger={t.setup.team.removeTitle}
           onConfirm={() => {
             change((x) => ({ ...x, players: x.players.filter((p) => p.id !== removing.id) }));
             setRemoving(null);

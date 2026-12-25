@@ -100,6 +100,34 @@ describe('ConfirmSheet', () => {
     expect(confirm()).not.toHaveAttribute('data-settling');
   });
 
+  it('keeps the confirm button black by default', () => {
+    render(sheet());
+    expect(confirm()).toHaveClass('bg-ink');
+  });
+
+  it('names a destructive confirm in red, and drops the taps of the first 300 ms too', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const done = vi.fn();
+    render(
+      <ConfirmSheet
+        title="Khác"
+        question="Chắc chưa?"
+        danger="Xóa giải"
+        onConfirm={done}
+        onClose={() => {}}
+      />,
+    );
+    const remove = screen.getByRole('button', { name: 'Xóa giải' });
+    expect(remove).toHaveClass('bg-danger');
+    expect(screen.queryByRole('button', { name: t.score.confirm })).toBeNull();
+    fireEvent.click(remove);
+    expect(done).not.toHaveBeenCalled();
+    now.mockReturnValue(1301);
+    fireEvent.click(remove);
+    expect(done).toHaveBeenCalledTimes(1);
+    now.mockRestore();
+  });
+
   it('leaves no timer behind when closed early', () => {
     vi.useFakeTimers();
     const { unmount } = render(sheet());

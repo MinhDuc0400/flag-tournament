@@ -31,6 +31,7 @@ export function DeleteTournament({
         <ConfirmSheet
           title={t.state.delete}
           question={question(bundle)}
+          danger={t.state.delete}
           onConfirm={() => {
             setAsking(false);
             onDelete();

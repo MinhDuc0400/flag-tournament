@@ -9,9 +9,11 @@ export interface ConfirmSheetProps {
   question: string;
   onConfirm: () => void;
   onClose: () => void;
+  /** For throwing away something entered: the confirm button is red and says what it does. */
+  danger?: string;
 }
 
-function Buttons({ question, onConfirm, onClose }: Omit<ConfirmSheetProps, 'title'>) {
+function Buttons({ question, onConfirm, onClose, danger }: Omit<ConfirmSheetProps, 'title'>) {
   const confirm = useRef<HTMLButtonElement>(null);
   const guard = useTapGuard(question, confirm);
   return (
@@ -21,8 +23,8 @@ function Buttons({ question, onConfirm, onClose }: Omit<ConfirmSheetProps, 'titl
         <Button size="lg" onClick={onClose}>
           {t.score.cancel}
         </Button>
-        <Button ref={confirm} size="lg" variant="dark" onClick={guard(onConfirm)}>
-          {t.score.confirm}
+        <Button ref={confirm} size="lg" variant={danger ? 'danger' : 'dark'} onClick={guard(onConfirm)}>
+          {danger ?? t.score.confirm}
         </Button>
       </div>
     </>

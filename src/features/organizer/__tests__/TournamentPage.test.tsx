@@ -272,7 +272,7 @@ describe('archiving and deleting', () => {
     expect(screen.queryByRole('button', { name: t.state.archive })).toBeNull();
     expect(screen.getByRole('dialog')).toHaveTextContent(t.state.deleteUnfinishedAsk);
     expect(screen.getByRole('dialog')).not.toHaveTextContent(t.state.deleteScoring);
-    await tap(t.score.confirm);
+    await tap(within(screen.getByRole('dialog')).getByRole('button', { name: t.state.delete }));
     expect(api.actions).toEqual(['delete']);
     expect(router.state.location.pathname).toBe('/');
   });
@@ -390,7 +390,7 @@ describe('archiving and deleting', () => {
     const router = show(api, '/t/x');
     await openSetup();
     await tap(t.state.delete);
-    await tap(t.score.confirm);
+    await tap(within(screen.getByRole('dialog')).getByRole('button', { name: t.state.delete }));
     await act(async () => {
       await router.navigate('/m/rr1');
     });

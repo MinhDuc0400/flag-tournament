@@ -86,7 +86,7 @@ test('archives, deletes and brings back a finished tournament', async ({ browser
   await tap(button(page, 'Xóa giải'));
   await expect(page.getByRole('dialog')).toContainText('Giải sẽ vào mục Đã xóa, link xem ngừng hoạt động.');
   await expectNoSideScroll(page, 'delete confirm');
-  await tap(button(page, 'Đồng ý'));
+  await tap(button(page.getByRole('dialog'), 'Xóa giải'));
   await expect(page.getByRole('heading', { name: 'Giải của bạn' })).toBeVisible();
   await expectViewable(false);
 
@@ -121,7 +121,7 @@ test('a tournament deleted while a match is scored offline loses no play', async
   const dialog = organizer.page.getByRole('dialog');
   await expect(dialog).toContainText('Giải chưa đá xong.');
   await expect(dialog).toContainText('Đang có trận được ghi');
-  await tap(button(organizer.page, 'Đồng ý'));
+  await tap(button(organizer.page.getByRole('dialog'), 'Xóa giải'));
   await expect(organizer.page.getByRole('heading', { name: 'Giải của bạn' })).toBeVisible();
 
   await context.setOffline(false);

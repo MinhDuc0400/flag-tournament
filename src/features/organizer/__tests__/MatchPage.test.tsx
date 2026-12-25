@@ -293,7 +293,7 @@ async function removeXp() {
   await tap(t.edit.start);
   await tap(/Extra point 1 điểm/);
   await tap(t.score.deletePlay);
-  await tap(t.score.confirm);
+  await tap(within(screen.getByRole('dialog')).getByRole('button', { name: t.score.deletePlay }));
 }
 const scoreText = () => screen.getByRole('group', { name: t.day.score }).textContent;
 const save = () => tap(t.edit.save);

@@ -287,6 +287,13 @@ Sau khi xác nhận, máy của tài biên chỉ còn xem. Muốn sửa thì ban
   được trên máy, giữ mọi play chưa gửi và tự gửi khi giải được khôi phục. Máy chưa từng mở trận chỉ thấy lời báo và nút
   thử lại.
 
+**[Bổ sung 2026-12-25]** ([sửa giao diện sau bản kiểm tra UI](2026-12-25-ui-fixes-design.md))
+
+- Trận được ban tổ chức nhập kết quả tay thì link tài biên hiện hai đội và tỉ số đã nhập (không cộng từ play), chỉ xem,
+  kèm danh sách play nếu có; play chưa gửi từ máy đó vẫn liệt kê ở trên cùng. Máy chưa tải được tỉ số thì báo "Trận đã đóng".
+  Nút **Kiểm tra lại** dùng sau khi ban tổ chức bỏ kết quả; app không tự kiểm tra lại, vì như thế là tự giành quyền ghi.
+- Hết giờ thì đồng hồ nền vàng chữ đen (vẫn có tiếng bíp và số 0:00). Đỏ chỉ dùng cho lỗi và xóa.
+
 ## 8. Ban tổ chức trong ngày thi đấu
 
 Màn chính của giải là danh sách trận theo lượt: sân, giờ, trạng thái, tỉ số đang chạy. Mỗi trận có:
@@ -309,6 +316,11 @@ trữ có **Bỏ lưu trữ**, đã xóa có **Khôi phục**.
 - Tab **Chia sẻ** có link tài biên của mọi trận chưa xong, mỗi trận có **Chép** và **Gửi** (bảng chia sẻ của điện thoại, khi
   trình duyệt hỗ trợ). Thẻ có mã QR cũng có **Gửi link**.
 - Với giải đang dùng, **Xóa giải** nằm trong mục gập **Cài đặt giải**. Giải đã lưu trữ giữ nút ở cuối trang.
+
+**[Bổ sung 2026-12-25]** ([sửa giao diện sau bản kiểm tra UI](2026-12-25-ui-fixes-design.md))
+
+- Câu hỏi xóa giải, xóa play và xóa cầu thủ có nút đỏ ghi đúng việc sẽ làm (**Xóa giải**, **Xóa play**, **Xóa cầu thủ**).
+  Các câu hỏi khác giữ nút đen **Đồng ý**.
 
 Trạng thái trận: chưa bắt đầu → đang đá → chờ xác nhận → đã xong. Trong lúc chờ xác nhận, tài biên vẫn quay lại ghi tiếp được.
 
@@ -365,6 +377,13 @@ app nói rõ điều này. **[Tự quyết]** Mặc định sắp theo tổng. B
 
 Play "Chưa rõ ai" vẫn tính cho đội, không vào ranking.
 
+**[Bổ sung 2026-12-25]** ([sửa giao diện sau bản kiểm tra UI](2026-12-25-ui-fixes-design.md))
+
+- Thứ tự bảng: Bắt bóng, Flag pull, TD ghi được, TD ném, Tổng điểm, Interception, Sack, MVP.
+- Mỗi bảng hiện những người từ hạng 3 trở lên, tối đa 5 dòng; nếu cắt giữa nhóm đồng hạng thì ghi còn bao nhiêu người cùng
+  hạng. **Xem tất cả** mở cả bảng.
+- Trận thiếu stats ở mọi bảng ghi một lần ở đầu trang; mỗi bảng chỉ ghi trận thiếu riêng.
+
 ## 11. Trang chỉ xem
 
 Một link cho cả giải, bốn mục: **Lịch** (mặc định, trận đang đá lên đầu), **Xếp hạng**, **Cầu thủ**, **Đội**. Chạm vào trận để
@@ -373,6 +392,12 @@ nhận, tỉ số ghi rõ "chưa xác nhận". **[Tự quyết]**
 
 **[Bổ sung 2026-12-24]** Giải đã lưu trữ thì link xem vẫn như cũ. Giải đã xóa thì link báo "Không tìm thấy giải"; khôi
 phục xong dùng lại đúng link đó.
+
+**[Bổ sung 2026-12-25]** ([sửa giao diện sau bản kiểm tra UI](2026-12-25-ui-fixes-design.md))
+
+Thẻ trận ở cả ban tổ chức và trang chỉ xem: chưa đá và chờ xác nhận nền trắng viền mảnh (chờ xác nhận có nhãn vàng), đang đá
+viền xanh dày và nhãn xanh, đã xong nền xám. Chỉ trận đã xong mới làm nhạt đội thua; hòa thì hai đội đậm như nhau. Ô chưa có
+đội có vạch viền đứt, không tô màu.
 
 ## 12. Công nghệ và kiểm thử
 

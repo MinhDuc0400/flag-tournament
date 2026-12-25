@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/vi';
@@ -99,7 +99,7 @@ describe('play list', () => {
     render(<Host />);
     await tap(await row(/Extra point 1/));
     await tap(s.deletePlay);
-    await tap(s.confirm);
+    await tap(within(screen.getByRole('dialog')).getByRole('button', { name: s.deletePlay }));
     expect(data()).toHaveLength(3);
     expect(scoreOf(data())).toEqual({ home: 6, away: 0 });
   });

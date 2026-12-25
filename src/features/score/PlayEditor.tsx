@@ -176,6 +176,7 @@ export function PlayEditor(props: PlayEditorProps) {
         <ConfirmSheet
           title={t.score.deletePlay}
           question={t.score.deleteAsk}
+          danger={t.score.deletePlay}
           onConfirm={onRemove}
           onClose={() => setRemoving(false)}
         />

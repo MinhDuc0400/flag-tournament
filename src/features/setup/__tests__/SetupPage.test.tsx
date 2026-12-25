@@ -42,10 +42,13 @@ const screenLabel = async (label: string) => {
   await screen.findByLabelText(label);
   return label;
 };
-/** The confirm sheet ignores a tap made right after it opened. */
+/** Confirms deleting the tournament; the sheet ignores a tap made right after it opened. */
 const confirm = async () => {
   vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 1000);
-  await click(t.score.confirm);
+  const button = within(screen.getByRole('dialog')).getByRole('button', { name: t.state.delete });
+  await act(async () => {
+    fireEvent.click(button);
+  });
 };
 const teamPath = (api: FakeOrganizer, i = 0) => `/t/t1/setup/teams?team=${api.bundle.setup.teams[i]!.id}`;
 
