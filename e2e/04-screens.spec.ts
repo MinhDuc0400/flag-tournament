@@ -124,6 +124,11 @@ test('scoring screens, full stats', async ({ browser }) => {
   await heading(page, 'Ai bắt?');
   await expect(page.getByTestId('players').getByRole('button')).toHaveCount(15);
   await check(page, 'who caught');
+  const cut = await page
+    .getByTestId('players')
+    .locator('span')
+    .evaluateAll((spans) => spans.filter((s) => s.scrollWidth > s.clientWidth).map((s) => s.textContent));
+  expect(cut, 'names cut short').toEqual([]);
   await tap(anyPlayer(page, 1));
   await heading(page, 'Ai pull flag?');
   await check(page, 'who pulled, or out of bounds');

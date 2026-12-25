@@ -96,6 +96,12 @@ describe('before the match', () => {
     expect(types).not.toContain('incomplete');
   });
 
+  it('offers a long name from the given name', async () => {
+    renderScore(makeServer({ status: 'scheduled' }));
+    expect((await screen.findAllByRole('option', { name: '#21 Hoàng Bảo' })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('option', { name: /Nguyễn/ })).toBeNull();
+  });
+
   it('cannot start without both teams', async () => {
     renderScore(makeServer({ status: 'scheduled', ctx: { away: null } }));
     expect(await findButton(s.begin)).toBeDisabled();

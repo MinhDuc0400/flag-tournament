@@ -123,6 +123,13 @@ describe('PlayerGrid', () => {
     expect(screen.getAllByRole('button')[0]).toHaveAccessibleName(`#1 Tên ${n - 1}`);
   });
 
+  it('shows a long name from the given name, and still says all of it', () => {
+    const player = { id: 'p', name: 'Nguyễn Hoàng Anh', jersey: '1' };
+    render(<PlayerGrid players={[player]} side="home" color="#000" question="q" onPick={() => {}} />);
+    expect(screen.getByText('Hoàng Anh')).toBeInTheDocument();
+    expect(screen.getByRole('button')).toHaveAccessibleName('#1 Nguyễn Hoàng Anh');
+  });
+
   it('ignores a tap in the first 300 ms', () => {
     const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
     const onPick = vi.fn();

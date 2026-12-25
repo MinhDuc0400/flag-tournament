@@ -1,4 +1,8 @@
+import { shortName } from '@/lib/shortName';
 import { useTapGuard } from './useTapGuard';
+
+/** What fits a cell of the three-column grid on a 360 px phone: 104 px of 14 px semibold. */
+const NAME_MAX = 14;
 
 export interface GridPlayer {
   id: string;
@@ -41,7 +45,7 @@ export function PlayerGrid({ players, side, color, question, onPick, columns }: 
         >
           <span className="font-display text-[30px] font-bold leading-none">{player.jersey}</span>
           <span className="w-full truncate text-center text-sm font-semibold leading-tight">
-            {player.name}
+            {shortName(player.name, NAME_MAX)}
           </span>
         </button>
       ))}

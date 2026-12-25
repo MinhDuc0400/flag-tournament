@@ -6,6 +6,7 @@ import { isPointsOnly, LEVEL_ORDER, LEVELS, levelOf } from '@/domain/statLevels'
 import type { ClockConfig, Side, StatLevel } from '@/domain/types';
 import { t } from '@/i18n/vi';
 import { primeBeep } from '@/lib/beep';
+import { shortName } from '@/lib/shortName';
 import { beginMatch } from '@/score/matchStore';
 import { Button } from '@/ui/Button';
 import { ErrorBanner } from '@/ui/ErrorBanner';
@@ -15,6 +16,9 @@ import { Sheet } from '@/ui/Sheet';
 import { ClockFields } from '@/features/shared/ClockFields';
 import { LevelHint } from '@/features/shared/LevelHint';
 import { SIDES, teamsOf } from './labels';
+
+/** What fits a QB choice after `#12 ` on a 360 px phone: about 134 px of 16 px text. */
+const QB_NAME_MAX = 11;
 
 function ClockSheet({
   clock,
@@ -149,7 +153,7 @@ export function PreMatch({ token, ctx }: { token: string; ctx: ScoreContext }) {
                 <option value="">{t.score.unknownPlayer}</option>
                 {teams[side].players.map((p) => (
                   <option key={p.id} value={p.id}>
-                    #{p.jersey} {p.name}
+                    #{p.jersey} {shortName(p.name, QB_NAME_MAX)}
                   </option>
                 ))}
               </select>
