@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '@/domain/statLevels';
 import type { Play } from '@/domain/types';
@@ -41,6 +42,13 @@ describe('StandingsTable', () => {
   });
 });
 
+const renderBoards = (bundle: ReturnType<typeof makeBundle>) =>
+  render(
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <Leaderboards bundle={bundle} />
+    </MemoryRouter>,
+  );
+
 describe('Leaderboards', () => {
   const played = () => {
     let b = makeBundle();
@@ -49,13 +57,16 @@ describe('Leaderboards', () => {
   };
 
   it('shows value, average, the note, missing matches and the TD breakdown', () => {
-    render(<Leaderboards bundle={played()} />);
+    renderBoards(played());
     expect(screen.getByText(t.boards.averageNote)).toBeInTheDocument();
     const board = screen.getByRole('region', { name: t.boards.names.td });
     expect(within(board).getByText('#2 Người 12')).toBeInTheDocument();
     expect(within(board).getByText(t.boards.perMatch('2,0'))).toBeInTheDocument();
     expect(within(board).getByText(t.boards.tdKinds(1, 1, 0))).toBeInTheDocument();
-    expect(within(board).getByText(t.boards.missing('Lượt 1 Sân 2'))).toBeInTheDocument();
+    // The typed match lacks every stat, so it is named once, above the boards.
+    const all = screen.getByText(t.boards.missingAll('Lượt 1 Sân 2'));
+    expect(all.closest('section')).toBeNull();
+    expect(screen.queryByText(t.boards.missing('Lượt 1 Sân 2'))).toBeNull();
     const sacks = screen.getByRole('region', { name: t.boards.names.sack });
     expect(within(sacks).getByText(t.boards.empty)).toBeInTheDocument();
   });
@@ -63,11 +74,88 @@ describe('Leaderboards', () => {
   it('leaves out the boards of stats the tournament does not record', () => {
     const bundle = makeBundle();
     bundle.setup.stats = LEVELS.points;
-    render(<Leaderboards bundle={bundle} />);
+    renderBoards(bundle);
     for (const key of ['pull', 'int', 'sack'] as const) {
       expect(screen.queryByRole('region', { name: t.boards.names[key] })).toBeNull();
     }
     expect(screen.getByRole('region', { name: t.boards.names.mvp })).toBeInTheDocument();
+  });
+});
+
+describe('Leaderboards, missing matches and order', () => {
+  const region = (key: keyof typeof t.boards.names) =>
+    screen.getByRole('region', { name: t.boards.names[key] });
+
+  it('names a match missing from one board only on that board', () => {
+    let b = withMatch(makeBundle(), 'rr1', {
+      status: 'final',
+      statsOverride: LEVELS.light,
+      plays: rows(td),
+    });
+    b = withMatch(b, 'rr2', { status: 'final', manual: { home: 6, away: 0 } });
+    renderBoards(b);
+    expect(screen.getByText(t.boards.missingAll('Lượt 1 Sân 2'))).toBeInTheDocument();
+    const light = t.boards.missing('Lượt 1 Sân 1');
+    expect(within(region('catch')).getByText(light)).toBeInTheDocument();
+    expect(screen.getAllByText(light)).toHaveLength(1);
+    expect(within(region('mvp')).queryByText(/Thiếu stats/)).toBeNull();
+  });
+
+  it('puts the boards asked about most first, without the ones not recorded', () => {
+    const bundle = makeBundle();
+    const headings = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    const order = ['catch', 'pull', 'td', 'passTd', 'points', 'int', 'sack', 'mvp'] as const;
+    const first = renderBoards(bundle);
+    expect(headings()).toEqual(order.map((key) => t.boards.names[key]));
+    first.unmount();
+    bundle.setup.stats = LEVELS.points;
+    renderBoards(bundle);
+    expect(headings()).toEqual(
+      (['td', 'passTd', 'points', 'mvp'] as const).map((key) => t.boards.names[key]),
+    );
+  });
+});
+
+describe('Leaderboards, short boards', () => {
+  const PLAYERS = ['t1-1', 't1-2', 't1-3', 't1-4', 't1-5', 't2-1', 't2-2'];
+
+  /** The sack board holds one player for each value. */
+  const sacks = (values: number[]) => {
+    const plays = values.flatMap((value, i) =>
+      Array.from({ length: value }, (): Play => ({ type: 'sack', side: 'home', period: 1, d: PLAYERS[i]! })),
+    );
+    renderBoards(withMatch(makeBundle(), 'rr1', { status: 'final', plays: rows(...plays) }));
+    return within(screen.getByRole('region', { name: t.boards.names.sack }));
+  };
+  const ranks = (board: ReturnType<typeof sacks>) =>
+    board.queryAllByRole('listitem').map((row) => row.querySelector('span')!.textContent);
+
+  it.each([
+    [[5, 4, 3, 2, 1], ['1', '2', '3'], null, 5],
+    [[5, 4, 2, 2, 1], ['1', '2', '3', '3'], null, 5],
+    [[1, 1, 1, 1, 1, 1, 1], ['1', '1', '1', '1', '1'], [2, 1], 7],
+    [[5, 4, 3], ['1', '2', '3'], null, null],
+  ] as const)('shows the top of %j', (values, shown, tie, all) => {
+    const board = sacks([...values]);
+    expect(ranks(board)).toEqual(shown);
+    if (tie) expect(board.getByText(t.boards.moreTied(tie[0], tie[1]))).toBeInTheDocument();
+    else expect(board.queryByText(/cùng hạng/)).toBeNull();
+    if (all === null) expect(board.queryByRole('button')).toBeNull();
+    else expect(board.getByRole('button')).toHaveTextContent(t.boards.showAll(all));
+  });
+
+  it('shows every row on request, and goes back', () => {
+    const board = sacks([1, 1, 1, 1, 1, 1, 1]);
+    const toggle = board.getByRole('button');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAccessibleName(new RegExp(t.boards.names.sack));
+    fireEvent.click(toggle);
+    expect(ranks(board)).toHaveLength(7);
+    expect(board.queryByText(/cùng hạng/)).toBeNull();
+    expect(board.getByRole('button')).toHaveTextContent(t.boards.showLess);
+    expect(board.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(board.getByRole('button'));
+    expect(ranks(board)).toHaveLength(5);
   });
 });
 

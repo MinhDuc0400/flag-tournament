@@ -228,6 +228,39 @@ describe('viewer', () => {
     expect(screen.getByText(t.day.matchNotFound)).toBeInTheDocument();
   });
 
+  it('keeps a board expanded through a player page and a new bundle, until the tab changes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const sack = (d: string): Play => ({ type: 'sack', side: 'home', period: 1, d });
+    const players = ['t2-1', 't2-2', 't2-3', 't2-4', 't2-5'];
+    served = withMatch(served as OrganizerBundle, 'rr1', {
+      status: 'final',
+      plays: rows(...players.flatMap((id, i) => Array.from({ length: 5 - i }, () => sack(id)))),
+    });
+    const router = open('/v/abc?tab=players');
+    const board = () => within(screen.getByRole('region', { name: t.boards.names.sack }));
+    await screen.findByRole('heading', { level: 1 });
+    await click(board().getByRole('button', { name: new RegExp(t.boards.showAll(5)) }));
+    expect(board().getAllByRole('listitem')).toHaveLength(5);
+    expect(router.state.location.search).toContain('full=sack');
+
+    await click(board().getByRole('button', { name: /Người 25/ }));
+    await button(new RegExp(t.view.back));
+    expect(router.state.location.search).toContain('full=sack');
+    expect(board().getAllByRole('listitem')).toHaveLength(5);
+
+    served = { ...served, rev: served.rev + 1, setup: { ...served.setup, name: 'Giải mới' } };
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Giải mới');
+    expect(board().getAllByRole('listitem')).toHaveLength(5);
+
+    await tab('matches');
+    expect(router.state.location.search).toBe('?tab=matches');
+    await tab('players');
+    expect(board().getAllByRole('listitem')).toHaveLength(3);
+  });
+
   it('puts the champion and the full ranking on top once finished', async () => {
     served = playRoundRobin(
       makeBundle('rr'),

@@ -309,6 +309,10 @@ export const t = {
       `bắt ${catches} · chạy ${runs} · phòng thủ ${defense}`,
     missing: (matches: string) => `Thiếu stats: ${matches}`,
     empty: 'Chưa có ai.',
+    missingAll: (matches: string) => `Thiếu stats ở mọi bảng: ${matches}`,
+    showAll: (n: number) => `Xem tất cả ${n} người`,
+    showLess: 'Thu gọn',
+    moreTied: (n: number, rank: number) => `Còn ${n} người cùng hạng ${rank}`,
   },
   box: {
     totals: 'Tổng của đội',
