@@ -211,7 +211,36 @@ const finished = () => {
 const setupLinks = () =>
   screen.queryAllByRole('link', { hidden: true }).filter((a) => a.getAttribute('href')?.includes('/setup/'));
 
+const settings = async () => (await screen.findByText(t.day.setup)).closest('details')!;
+const openSetup = async () => {
+  const details = await settings();
+  act(() => void (details.open = true));
+};
+const deleteButton = () => screen.getByRole('button', { name: t.state.delete, hidden: true });
+
 describe('archiving and deleting', () => {
+  it.each(['matches', 'standings', 'players', 'share'])(
+    'keeps delete in the settings of a tournament in use (%s tab)',
+    async (tab) => {
+      show(new FakeDay(makeBundle()), `/t/x?tab=${tab}`);
+      expect(await settings()).toContainElement(deleteButton());
+    },
+  );
+
+  it('leaves archiving in sight and delete in the settings of a finished one', async () => {
+    show(new FakeDay(finished()), '/t/x');
+    const details = await settings();
+    expect(details).toContainElement(deleteButton());
+    expect(details).not.toContainElement(screen.getByRole('button', { name: t.state.archive }));
+  });
+
+  it('has delete at the foot of an archived one, which has no settings', async () => {
+    show(new FakeDay({ ...makeBundle(), state: 'archived' }), '/t/x');
+    expect(await screen.findByText(t.state.archived)).toBeInTheDocument();
+    expect(document.querySelector('details')).toBeNull();
+    expect(screen.getByRole('button', { name: t.state.delete })).toBeInTheDocument();
+  });
+
   it('offers archive only once finished, after a confirm, and stays on the page', async () => {
     const api = new FakeDay(finished());
     const router = show(api, '/t/x');
@@ -228,6 +257,7 @@ describe('archiving and deleting', () => {
   it('can only delete an unfinished one, warns that it is, and goes home', async () => {
     const api = new FakeDay(makeBundle());
     const router = show(api, '/t/x');
+    await openSetup();
     await tap(t.state.delete);
     expect(screen.queryByRole('button', { name: t.state.archive })).toBeNull();
     expect(screen.getByRole('dialog')).toHaveTextContent(t.state.deleteUnfinishedAsk);
@@ -239,6 +269,7 @@ describe('archiving and deleting', () => {
 
   it.each(['live', 'review'] as const)('says a match is being recorded (%s)', async (status) => {
     show(new FakeDay(withMatch(makeBundle(), 'rr1', { status })), '/t/x');
+    await openSetup();
     await tap(t.state.delete);
     expect(screen.getByRole('dialog')).toHaveTextContent(t.state.deleteUnfinishedAsk);
     expect(screen.getByRole('dialog')).toHaveTextContent(t.state.deleteScoring);
@@ -246,6 +277,7 @@ describe('archiving and deleting', () => {
 
   it('asks more gently about a finished one', async () => {
     show(new FakeDay(finished()), '/t/x');
+    await openSetup();
     await tap(t.state.delete);
     expect(screen.getByRole('dialog')).toHaveTextContent(t.state.deleteAsk);
     expect(screen.getByRole('dialog')).not.toHaveTextContent(t.state.deleteUnfinishedAsk);
@@ -346,6 +378,7 @@ describe('archiving and deleting', () => {
       return real(id, action);
     };
     const router = show(api, '/t/x');
+    await openSetup();
     await tap(t.state.delete);
     await tap(t.score.confirm);
     await act(async () => {

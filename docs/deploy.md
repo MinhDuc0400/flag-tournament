@@ -96,8 +96,8 @@ curl -sI https://<domain>/v/abc | grep -i x-robots-tag
 curl -sI https://<domain>/g/abc | grep -i x-robots-tag
 ```
 
-9. Kiểm tra xong hết thì bấm **Xóa giải** ở cuối trang giải thử: giải chuyển vào mục **Đã xóa** và khôi phục lại được
-   (app không xóa vĩnh viễn).
+9. Kiểm tra xong hết thì mở **Cài đặt giải** ở cuối trang giải thử, bấm **Xóa giải**: giải chuyển vào mục **Đã xóa** và
+   khôi phục lại được (app không xóa vĩnh viễn).
 
 Sau đó chạy thử theo [rehearsal.md](rehearsal.md).
 

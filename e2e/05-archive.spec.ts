@@ -27,6 +27,9 @@ async function expectNoSideScroll(page: Page, screen: string): Promise<void> {
   expect(width, screen).toBeLessThanOrEqual(0);
 }
 
+/** Where deleting a tournament in use is. */
+const openSetup = (page: Page) => tap(page.getByText('Cài đặt giải', { exact: true }));
+
 /** Every match gets a typed result, round robin first so that the pairings after it are known. */
 async function finishByHand(page: Page, bundle: OrganizerBundle): Promise<void> {
   const scores: Record<string, [number, number]> = {
@@ -79,6 +82,7 @@ test('archives, deletes and brings back a finished tournament', async ({ browser
   await tap(button(page, 'Bỏ lưu trữ'));
   await expect(page.getByText('Giải đã lưu trữ, chỉ xem được.')).toHaveCount(0);
 
+  await openSetup(page);
   await tap(button(page, 'Xóa giải'));
   await expect(page.getByRole('dialog')).toContainText('Giải sẽ vào mục Đã xóa, link xem ngừng hoạt động.');
   await expectNoSideScroll(page, 'delete confirm');
@@ -90,6 +94,7 @@ test('archives, deletes and brings back a finished tournament', async ({ browser
   await expect(page.getByText('Giải đã xóa. Link xem và link tài biên không hoạt động.')).toBeVisible();
   await expectNoSideScroll(page, 'deleted');
   await tap(button(page, 'Khôi phục'));
+  await openSetup(page);
   await expect(button(page, 'Xóa giải')).toBeVisible();
   await expectViewable(true);
 
@@ -111,6 +116,7 @@ test('a tournament deleted while a match is scored offline loses no play', async
   await playStep(page, { pull: '#4 Giang' });
 
   await organizer.page.goto(`/t/${bundle.id}`);
+  await openSetup(organizer.page);
   await tap(button(organizer.page, 'Xóa giải'));
   const dialog = organizer.page.getByRole('dialog');
   await expect(dialog).toContainText('Giải chưa đá xong.');
@@ -128,6 +134,7 @@ test('a tournament deleted while a match is scored offline loses no play', async
 
   await organizer.page.goto(`/t/${bundle.id}`);
   await tap(button(organizer.page, 'Khôi phục'));
+  await openSetup(organizer.page);
   await expect(button(organizer.page, 'Xóa giải')).toBeVisible();
   // The phone tries again by itself, slowly; coming back online only saves the test the wait.
   await context.setOffline(true);

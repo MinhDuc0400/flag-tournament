@@ -84,7 +84,10 @@ function Matches({ bundle }: { bundle: OrganizerBundle }) {
   ));
 }
 
-/** At the foot of the page: putting a tournament away. A deleted one has only the way back, above. */
+/**
+ * At the foot of the page: putting a tournament away. Deleting one in use is in its settings instead, out
+ * of the way of a hurried thumb. A deleted one has only the way back, above.
+ */
 function Closing({
   bundle,
   busy,
@@ -95,10 +98,11 @@ function Closing({
   onAction: (action: TournamentAction) => void;
 }) {
   const [asking, setAsking] = useState(false);
-  if (bundle.state === 'deleted') return null;
+  const archivable = bundle.state === 'active' && isFinished(bundle);
+  if (!archivable && bundle.state !== 'archived') return null;
   return (
     <section className="mt-3 flex flex-col gap-2 border-t border-ink/20 pt-3">
-      {bundle.state === 'active' && isFinished(bundle) && (
+      {archivable && (
         <>
           <p className="text-sm">{t.state.archiveHint}</p>
           <Button disabled={busy} onClick={() => setAsking(true)}>
@@ -106,7 +110,9 @@ function Closing({
           </Button>
         </>
       )}
-      <DeleteTournament bundle={bundle} busy={busy} onDelete={() => onAction('delete')} />
+      {bundle.state === 'archived' && (
+        <DeleteTournament bundle={bundle} busy={busy} onDelete={() => onAction('delete')} />
+      )}
       {asking && (
         <ConfirmSheet
           title={t.state.archive}
@@ -214,6 +220,9 @@ function Day({ id, api }: { id: string; api: MatchDayApi }) {
               </li>
             ))}
           </ul>
+          <div className="flex flex-col border-t border-ink/20 py-3">
+            <DeleteTournament bundle={bundle} busy={action.busy} onDelete={() => setState('delete')} />
+          </div>
         </details>
       )}
       <Closing bundle={bundle} busy={action.busy} onAction={setState} />

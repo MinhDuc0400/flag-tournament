@@ -192,6 +192,13 @@ Chạy, Interception, Sack, Khác; mức Đầy đủ thêm Ném trượt sau TD
 Nền luôn sáng dù máy để chế độ tối, vì dùng ngoài nắng. Nút khi ghi play cao ít nhất 46 px. Đội có hơn 8 người thì lưới
 cầu thủ chuyển sang 3 cột, không phải cuộn với tối đa 15 người trên màn 360 × 640. **[Tự quyết]**
 
+**[Bổ sung 2026-12-25]** ([sửa UX trước ngày giải](2026-12-25-ux-fixes-design.md))
+
+- Nút đang nhấn thì thu nhỏ và đổi màu về phía xám. Trong 300 ms sau khi đổi màn, các nút mờ đi: chạm lúc đó bị bỏ qua.
+- Tên dài trên lưới cầu thủ và ô chọn QB bỏ dần chữ từ đầu, luôn giữ tên gọi.
+- Ra biên, Không ai phá và Không được là nút nền trắng viền đen, để không giống ô cầu thủ.
+- Điện thoại nằm ngang khi đang ghi trận thì màn nhắc xoay dọc phủ kín; trận và đồng hồ giữ nguyên.
+
 ### Trước trận
 
 Chọn đội tấn công trước và QB của mỗi đội (điền sẵn QB chính), rồi bấm bắt đầu. Mức Chỉ điểm bỏ câu hỏi đội tấn công.
@@ -295,6 +302,13 @@ Màn chính của giải là danh sách trận theo lượt: sân, giờ, trạn
 trang giải có **Lưu trữ** (khi giải đã xong) và **Xóa giải**; giải chưa tạo lịch xóa được ở bước **Xem lại**. Cả hai việc
 đều hỏi lại trước khi làm; xóa giải chưa xong thì cảnh báo mạnh hơn, nhất là khi có trận đang được ghi. Trang giải đã lưu
 trữ có **Bỏ lưu trữ**, đã xóa có **Khôi phục**.
+
+**[Bổ sung 2026-12-25]** ([sửa UX trước ngày giải](2026-12-25-ux-fixes-design.md))
+
+- **Nhập kết quả tay:** trận chưa đá thì hai ô trống, thiếu một ô thì không lưu. Lúc nào cũng hỏi lại, nêu tên đội và tỉ số.
+- Tab **Chia sẻ** có link tài biên của mọi trận chưa xong, mỗi trận có **Chép** và **Gửi** (bảng chia sẻ của điện thoại, khi
+  trình duyệt hỗ trợ). Thẻ có mã QR cũng có **Gửi link**.
+- Với giải đang dùng, **Xóa giải** nằm trong mục gập **Cài đặt giải**. Giải đã lưu trữ giữ nút ở cuối trang.
 
 Trạng thái trận: chưa bắt đầu → đang đá → chờ xác nhận → đã xong. Trong lúc chờ xác nhận, tài biên vẫn quay lại ghi tiếp được.
 

@@ -81,8 +81,8 @@ Ghi lại: iPhone ______ (iOS ___), Android ______ (Android ___).
       trận vẫn "Đã xong".
 - [ ] Cuối trang giải, bấm **Lưu trữ**. Mong đợi: giải vào mục **Lưu trữ** ở trang chủ, chỉ xem được, link xem vẫn chạy.
       **Bỏ lưu trữ** đưa về như cũ.
-- [ ] Trên giải thử, cho một máy tài biên bật chế độ máy bay và ghi 2 play, ban tổ chức **Xóa giải**, rồi tắt chế độ máy
-      bay. Mong đợi: máy tài biên báo giải đã bị xóa, play vẫn còn, link xem báo không tìm thấy. Ban tổ chức vào mục
+- [ ] Trên giải thử, cho một máy tài biên bật chế độ máy bay và ghi 2 play, ban tổ chức **Xóa giải** (trong **Cài đặt giải**), rồi
+      tắt chế độ máy bay. Mong đợi: máy tài biên báo giải đã bị xóa, play vẫn còn, link xem báo không tìm thấy. Ban tổ chức vào mục
       **Đã xóa**, mở giải, **Khôi phục**. Mong đợi: trong khoảng 1 phút máy tài biên báo **Đã gửi hết**.
 
 ## G. Trang chỉ xem
