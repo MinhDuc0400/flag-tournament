@@ -2,6 +2,7 @@
 import { create } from 'qrcode';
 import { useId, useMemo, useState } from 'react';
 import { t } from '@/i18n/vi';
+import { canShare, copyText, shareLink } from '@/lib/share';
 import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 
@@ -37,6 +38,7 @@ export function QrCard({
   title,
   name,
   detail,
+  shareText = `${name}: ${detail}`,
   onRenew,
   busy,
 }: {
@@ -45,6 +47,8 @@ export function QrCard({
   /** What the code is for, such as the match. */
   name: string;
   detail: string;
+  /** The message sent along with the link. */
+  shareText?: string;
   /** Offers to replace the link. */
   onRenew?: () => void;
   busy?: boolean;
@@ -52,16 +56,13 @@ export function QrCard({
   const titleId = useId();
   const [copy, setCopy] = useState<{ link: string; ok: boolean } | null>(null);
   const [asking, setAsking] = useState(false);
+  const [unsent, setUnsent] = useState<string | null>(null);
+  const sharing = canShare();
 
-  const copyLink = async () => {
-    try {
-      // Missing outside secure contexts and in some in-app browsers; that throws too.
-      await navigator.clipboard.writeText(link);
-      setCopy({ link, ok: true });
-    } catch (err) {
-      console.warn('could not copy the link', err);
-      setCopy({ link, ok: false });
-    }
+  const copyLink = async () => setCopy({ link, ok: await copyText(link) });
+  const share = async () => {
+    const result = await shareLink({ title: name, text: shareText, url: link });
+    setUnsent(result === 'failed' ? link : null);
   };
 
   return (
@@ -89,8 +90,19 @@ export function QrCard({
           {copy.ok ? t.qr.copied : t.qr.copyByHand}
         </p>
       )}
-      <div className={onRenew ? 'grid grid-cols-2 gap-2' : 'grid'}>
-        <Button variant="primary" onClick={() => void copyLink()}>
+      {unsent === link && (
+        <p role="status" className="text-sm font-semibold">
+          {t.qr.shareFailed}
+        </p>
+      )}
+      <div className={onRenew || sharing ? 'grid grid-cols-2 gap-2' : 'grid'}>
+        {sharing && (
+          // Three buttons: the one most used takes the first row.
+          <Button variant="primary" className={onRenew ? 'col-span-2' : ''} onClick={() => void share()}>
+            {t.qr.share}
+          </Button>
+        )}
+        <Button variant={sharing ? 'soft' : 'primary'} onClick={() => void copyLink()}>
           {t.qr.copy}
         </Button>
         {onRenew && (

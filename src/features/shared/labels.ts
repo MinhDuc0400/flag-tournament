@@ -6,6 +6,11 @@ import { t } from '@/i18n/vi';
 
 export const SIDES: Side[] = ['home', 'away'];
 
+/** The order of the day: by round, then as scheduled. */
+export function inDayOrder(matches: MatchView[]): MatchView[] {
+  return [...matches].sort((a, b) => a.round - b.round || a.ord - b.ord || a.field - b.field);
+}
+
 export function teamName(bundle: Bundle, id: ID): string {
   const index = bundle.setup.teams.findIndex((team) => team.id === id);
   return bundle.setup.teams[index]?.name.trim() || t.setup.teamN(index + 1);

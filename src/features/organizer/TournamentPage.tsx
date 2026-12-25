@@ -8,7 +8,7 @@ import { refConflicts, scheduleOutdated } from '@/domain/schedule';
 import { t } from '@/i18n/vi';
 import { Champion } from '@/features/shared/Champion';
 import { isFinished } from '@/domain/bundle';
-import { matchName } from '@/features/shared/labels';
+import { inDayOrder, matchName } from '@/features/shared/labels';
 import { Leaderboards } from '@/features/shared/Leaderboards';
 import { MatchCard } from '@/features/shared/MatchCard';
 import { StandingsTable } from '@/features/shared/StandingsTable';
@@ -70,7 +70,7 @@ function Warnings({ bundle }: { bundle: OrganizerBundle }) {
 
 function Matches({ bundle }: { bundle: OrganizerBundle }) {
   const navigate = useNavigate();
-  const ordered = [...bundle.matches].sort((a, b) => a.round - b.round || a.ord - b.ord || a.field - b.field);
+  const ordered = inDayOrder(bundle.matches);
   const rounds = [...new Set(ordered.map((m) => m.round))];
   return rounds.map((round) => (
     <section key={round} className="flex flex-col gap-2">

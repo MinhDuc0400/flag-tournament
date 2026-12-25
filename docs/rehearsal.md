@@ -27,6 +27,8 @@ Ghi lại: iPhone ______ (iOS ___), Android ______ (Android ___).
       thấy cùng lời nhắc.
 - [ ] Sau đó mở link đã thử trong Zalo bằng Safari / Chrome. Mong đợi: "Máy khác đang ghi trận này" (vì trình duyệt trong chat đã
       nhận trận), bấm **Ghi tiếp trên máy này** là ghi được.
+- [ ] Ở tab **Chia sẻ**, bấm **Gửi** ở một trận, chọn Zalo. Mong đợi: tin nhắn có tên trận và link, link mở đúng
+      trận.
 
 ## C. Ghi trận
 
@@ -68,7 +70,8 @@ Ghi lại: iPhone ______ (iOS ___), Android ______ (Android ___).
 
 ## F. Kết thúc giải và sửa
 
-- [ ] Ban tổ chức mở một trận chưa đá, **Nhập kết quả tay**, **Lưu kết quả**, kiểm tra tên đội và tỉ số trong câu hỏi, **Đồng ý**. Mong đợi: bảng xếp hạng tính trận đó.
+- [ ] Ban tổ chức mở một trận chưa đá, **Nhập kết quả tay**, **Lưu kết quả**, kiểm tra tên đội và tỉ số trong câu
+      hỏi, **Đồng ý**. Mong đợi: bảng xếp hạng tính trận đó.
 - [ ] Nhập tay nốt các trận vòng tròn (tỉ số khác nhau để thứ hạng rõ). Mong đợi: trận chung kết có đủ hai đội. Nếu app
       hỏi **Chọn thứ tự** thì chọn và lưu.
 - [ ] Ghi trận **chung kết**, kết thúc khi tỉ số **hòa**. Mong đợi: không có nút xác nhận, chỉ có **Đá hiệp phụ**.

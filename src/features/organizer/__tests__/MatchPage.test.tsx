@@ -42,6 +42,19 @@ describe('match link', () => {
     vi.unstubAllGlobals();
   });
 
+  it('shares its own link where the browser can', async () => {
+    const share = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { ...navigator, share });
+    show(new FakeDay(makeBundle()), '/m/rr1');
+    await tap(t.qr.share);
+    expect(share).toHaveBeenCalledWith({
+      title: 'Lượt 1 Sân 1',
+      text: expect.stringMatching(/^Lượt 1 Sân 1: Cá Mập - /),
+      url: `${location.origin}/g/tok-rr1`,
+    });
+    vi.unstubAllGlobals();
+  });
+
   it('says to copy by hand when there is no clipboard', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });

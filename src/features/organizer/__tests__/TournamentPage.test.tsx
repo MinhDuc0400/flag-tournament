@@ -1,7 +1,8 @@
 import { act, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/client';
 import { t } from '@/i18n/vi';
+import { matchName, sideName } from '../../shared/labels';
 import { makeBundle, playRoundRobin, rows, withMatch } from '../../shared/__tests__/fixtures';
 import { FakeDay, show, tap, useTapClock } from './fakes';
 
@@ -19,6 +20,107 @@ const allDraws = () =>
     [6, 6],
     [6, 6],
   ]);
+
+const openShare = async (api: FakeDay) => {
+  show(api, '/t/x?tab=share');
+  await screen.findByDisplayValue(/\/v\/view-slug$/);
+};
+const scorerLinks = () => screen.getByRole('region', { name: t.qr.scorer });
+
+describe('scorer links in the share tab', () => {
+  afterEach(() => void vi.unstubAllGlobals());
+
+  const booked = () => withMatch(makeBundle(), 'rr1', { refMainId: 'ref1', refSideId: 'ref2' });
+
+  it('lists every match still to be confirmed, in the order of the matches tab', async () => {
+    const bundle = withMatch(booked(), 'rr2', { status: 'review' });
+    await openShare(new FakeDay(bundle));
+    const items = within(scorerLinks()).getAllByRole('listitem');
+    const ordered = [...bundle.matches].sort(
+      (a, b) => a.round - b.round || a.ord - b.ord || a.field - b.field,
+    );
+    expect(items.map((item) => within(item).getByRole('link').textContent)).toEqual(ordered.map(matchName));
+    const sides = (i: number) =>
+      `${sideName(bundle, ordered[i]!, 'home')} - ${sideName(bundle, ordered[i]!, 'away')}`;
+    expect(items[0]).toHaveTextContent(`${ordered[0]!.startTime} · Lượt 1 Sân 1`);
+    expect(items[0]).toHaveTextContent(sides(0));
+    expect(items[0]).toHaveTextContent('Anh Tài, Chị Lan');
+    expect(items[1]).not.toHaveTextContent(/Anh Tài|Chị Lan/);
+    // Undecided: the places in the table, not teams.
+    expect(items.at(-1)).toHaveTextContent(`${t.slot.rank(1)} - ${t.slot.rank(2)}`);
+  });
+
+  it('drops a confirmed match', async () => {
+    await openShare(new FakeDay(withMatch(makeBundle(), 'rr1', { status: 'final' })));
+    expect(within(scorerLinks()).queryByRole('link', { name: 'Lượt 1 Sân 1' })).toBeNull();
+    expect(within(scorerLinks()).getByRole('link', { name: 'Lượt 1 Sân 2' })).toBeInTheDocument();
+  });
+
+  it('is absent once every match is confirmed', async () => {
+    const bundle = makeBundle();
+    const matches = bundle.matches.map((m) => ({ ...m, status: 'final' as const }));
+    await openShare(new FakeDay({ ...bundle, matches }));
+    expect(screen.queryByRole('region', { name: t.qr.scorer })).toBeNull();
+  });
+
+  it('is absent from an archived tournament, which still has the viewer link', async () => {
+    await openShare(new FakeDay({ ...makeBundle(), state: 'archived' }));
+    expect(screen.queryByRole('region', { name: t.qr.scorer })).toBeNull();
+  });
+
+  it('copies the link of a match, and opens the match from its name', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    await openShare(new FakeDay(makeBundle()));
+    await tap(t.qr.copyOf('Lượt 1 Sân 1'));
+    expect(writeText).toHaveBeenCalledWith(`${location.origin}/g/tok-rr1`);
+    expect(within(scorerLinks()).getAllByRole('listitem')[0]).toHaveTextContent(t.qr.copied);
+    expect(within(scorerLinks()).getByRole('link', { name: 'Lượt 1 Sân 1' })).toHaveAttribute(
+      'href',
+      '/m/rr1',
+    );
+  });
+
+  it('points to the match when it cannot copy', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
+    await openShare(new FakeDay(makeBundle()));
+    await tap(t.qr.copyOf('Lượt 1 Sân 1'));
+    expect(within(scorerLinks()).getAllByRole('listitem')[0]).toHaveTextContent(t.qr.copyInMatch);
+  });
+
+  it('offers no sharing where the browser cannot', async () => {
+    await openShare(new FakeDay(makeBundle()));
+    expect(screen.queryByRole('button', { name: new RegExp(`^${t.qr.shareShort}`) })).toBeNull();
+  });
+
+  it('shares the link with the match written out', async () => {
+    const share = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { ...navigator, share });
+    const bundle = makeBundle();
+    const match = bundle.matches.find((m) => m.key === 'rr1')!;
+    await openShare(new FakeDay(bundle));
+    await tap(t.qr.shareOf('Lượt 1 Sân 1'));
+    expect(share).toHaveBeenCalledWith({
+      title: 'Lượt 1 Sân 1',
+      text: `Lượt 1 Sân 1, ${match.startTime}: ${sideName(bundle, match, 'home')} - ${sideName(bundle, match, 'away')}`,
+      url: `${location.origin}/g/tok-rr1`,
+    });
+    expect(within(scorerLinks()).queryByRole('status')).toBeNull();
+  });
+
+  it.each([
+    ['AbortError', null],
+    ['NotAllowedError', t.qr.shareFailed],
+  ])('after a share ending in %s says %s', async (name, said) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const share = vi.fn(async () => Promise.reject(new DOMException('no', name)));
+    vi.stubGlobal('navigator', { ...navigator, share });
+    await openShare(new FakeDay(makeBundle()));
+    await tap(t.qr.shareOf('Lượt 1 Sân 1'));
+    expect(within(scorerLinks()).queryByRole('status')?.textContent ?? null).toBe(said);
+  });
+});
 
 describe('tournament day', () => {
   it('lists matches by round with the running score, and opens one', async () => {
