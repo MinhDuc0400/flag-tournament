@@ -55,7 +55,7 @@ export function XpStep({ side, team, passer, onRunTd, onXp }: XpStepProps) {
       />
       <div className="grid shrink-0 grid-cols-2 gap-1.5">
         <Button onClick={() => onXp(points, null)}>{t.score.xpUnknown}</Button>
-        <Button variant="dark" onClick={() => onXp(0, null)}>
+        <Button variant="outline" onClick={() => onXp(0, null)}>
           {t.score.xpFailed}
         </Button>
       </div>

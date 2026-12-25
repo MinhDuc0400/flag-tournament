@@ -15,6 +15,12 @@ describe('Button', () => {
     expect(Number(min?.[1])).toBeGreaterThanOrEqual(46);
   });
 
+  it('outlines an answer that is not a player', () => {
+    render(<Button variant="outline">Ra biên</Button>);
+    expect(screen.getByRole('button')).toHaveClass('bg-white');
+    expect(screen.getByRole('button')).not.toHaveClass('bg-ink');
+  });
+
   it('does not submit a form by default', () => {
     render(<Button>Sack</Button>);
     expect(screen.getByRole('button')).toHaveAttribute('type', 'button');

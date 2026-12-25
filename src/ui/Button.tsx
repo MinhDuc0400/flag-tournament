@@ -1,6 +1,6 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react';
 
-export type ButtonVariant = 'primary' | 'pick' | 'soft' | 'dark';
+export type ButtonVariant = 'primary' | 'pick' | 'soft' | 'dark' | 'outline';
 export type ButtonSize = 'md' | 'lg' | 'huge';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -13,6 +13,8 @@ const variants: Record<ButtonVariant, string> = {
   pick: 'bg-pick text-ink',
   soft: 'bg-soft text-ink',
   dark: 'bg-ink text-white',
+  // Not a player: no team colour can look like it.
+  outline: 'bg-white text-ink shadow-[inset_0_0_0_3px_#0c1712]',
 };
 
 // 46px is the smallest button allowed while recording plays.

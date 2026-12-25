@@ -74,7 +74,7 @@ export function WhoStep({ question, side, team, none, onPick, onBack }: WhoStepP
       {none !== 'required' && (
         <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-1.5">
           {(none === 'out' || none === 'nobody') && (
-            <Button size="lg" variant="dark" onClick={guard(() => onPick(none))}>
+            <Button size="lg" variant="outline" onClick={guard(() => onPick(none))}>
               {none === 'out' ? t.score.out : t.score.nobody}
             </Button>
           )}
