@@ -26,7 +26,13 @@ describe('scorePeek', () => {
     const text = await res.clone().text();
     const snap = await snapshot(res);
 
-    expect(snap).toMatchObject({ status: 'scheduled', live: null, plays: [], lastPushAt: null });
+    expect(snap).toMatchObject({
+      status: 'scheduled',
+      live: null,
+      plays: [],
+      lastPushAt: null,
+      manual: null,
+    });
     expect(snap.ctx).toMatchObject({
       tournamentName: 'Giải mùa đông',
       matchId: id,
@@ -96,6 +102,21 @@ describe('scoreClaim', () => {
       .where(eq(matches.id, matchByKey(b, 'rr1').id));
     await refused(await claim(t, token, 'A'), 409, 'closed');
     expect((await snapshot(await peek(t, token))).status).toBe('final');
+  });
+
+  it('kết quả nhập tay: peek kèm tỉ số, claim 409; bỏ kết quả thì claim lại được', async () => {
+    const path = `/api/matches/${matchByKey(b, 'rr1').id}/manual`;
+    await ok(await call(t.app, 'POST', path, { user: alice, body: { home: 14, away: 6 } }));
+    expect(await snapshot(await peek(t, token))).toMatchObject({
+      status: 'final',
+      live: null,
+      manual: { home: 14, away: 6 },
+    });
+    await refused(await claim(t, token, 'A'), 409, 'closed');
+
+    const json = { 'content-type': 'application/json' };
+    await ok(await call(t.app, 'DELETE', path, { user: alice, headers: json }));
+    expect(await snapshot(await claim(t, token, 'B'))).toMatchObject({ status: 'scheduled', manual: null });
   });
 
   it('token sai 404 ở cả ba route', async () => {

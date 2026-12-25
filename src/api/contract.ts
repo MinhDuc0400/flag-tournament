@@ -11,6 +11,7 @@ import type {
   MatchStatus,
   Play,
   PlayRow,
+  Side,
   Stage,
   StatFlags,
 } from '@/domain/types';
@@ -330,6 +331,8 @@ export interface ScoreSnapshot {
   live: LiveState | null;
   plays: PlayRow[];
   lastPushAt: string | null;
+  /** The organizer's typed result; it replaces the score from the plays. */
+  manual: Record<Side, number> | null;
 }
 /** `GET /api/score/:token?w=<writerId>`. */
 export type ScorePeek = ScoreSnapshot & { writer: 'none' | 'other' | 'you' };

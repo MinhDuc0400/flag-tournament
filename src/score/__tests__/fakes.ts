@@ -51,6 +51,7 @@ export class FakeServer implements ScoreApi {
   writer: string | null = null;
   status: MatchStatus = 'scheduled';
   live: LiveState | null = null;
+  manual: Record<Side, number> | null = null;
   ctx = context();
   plays = new Map<string, PlayRow>();
   lastPushId: string | null = null;
@@ -77,8 +78,9 @@ export class FakeServer implements ScoreApi {
   }
 
   private snapshot(): ScoreSnapshot {
-    const { ctx, status, live } = this;
-    return structuredClone({ ctx, status, live, plays: [...this.plays.values()], lastPushAt: null });
+    const { ctx, status, live, manual } = this;
+    const plays = [...this.plays.values()];
+    return structuredClone({ ctx, status, live, plays, lastPushAt: null, manual });
   }
 
   seed(status: MatchStatus, plays: PlayRow[], live: LiveState | null = liveState()): void {

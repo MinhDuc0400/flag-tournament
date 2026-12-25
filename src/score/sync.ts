@@ -4,7 +4,7 @@ import { nanoid } from 'nanoid';
 import { ApiError, NetworkError, type ScoreApi } from '@/api/client';
 import { UnknownPlayersSchema } from '@/api/contract';
 import type { ID, Play } from '@/domain/types';
-import { db, isUnsent, rowsOf, serverCopy, settleLoss, surrender, toRow, withSendLock } from './db';
+import { adopt, db, isUnsent, rowsOf, serverCopy, settleLoss, surrender, toRow, withSendLock } from './db';
 import type { LocalMatch, LocalPlay, PendingPush } from './db';
 
 const COALESCE_MS = 300;
@@ -131,7 +131,9 @@ async function lost(
   // Setting plays aside without seeing the server's copy would list some that it already has.
   if (!server) return 'retry';
   return settle(token, push, async (match) => {
-    await surrender(match, server.snap, mode);
+    const stored = await surrender(match, server.snap, mode);
+    // A typed result replaces the plays' score, so show what the server holds; what it lacks is set aside.
+    if (mode === 'closed' && server.snap?.manual) await adopt(stored, server.snap);
     return 'idle';
   });
 }

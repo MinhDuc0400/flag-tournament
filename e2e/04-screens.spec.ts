@@ -376,6 +376,24 @@ test('on its side the scoring screen asks to be turned, and keeps the question',
   await context.close();
 });
 
+test('a typed result on the scorer link', async ({ browser }) => {
+  const organizer = await openAs(browser, 'viewer');
+  const bundle = await createTournament(organizer.page, BIG);
+  const id = bundle.matches.find((m) => m.key === 'rr1')!.id;
+  const typed = await organizer.page.request.post(`/api/matches/${id}/manual`, {
+    data: { home: 14, away: 6 },
+  });
+  expect(typed.ok()).toBe(true);
+  const { page, context } = await openAs(browser, 'referee');
+  await page.goto(`/g/${tokenOf(bundle, 'rr1')}`);
+  await heading(page, 'Ban tổ chức đã nhập kết quả');
+  await expectNoSideScroll(page, 'typed result');
+  await expectLight(page, 'typed result');
+
+  await organizer.context.close();
+  await context.close();
+});
+
 test('sign-in, home and every setup step', async ({ page }) => {
   await page.goto('/');
   await expect(button(page, 'Đăng nhập thử (test)')).toBeVisible();

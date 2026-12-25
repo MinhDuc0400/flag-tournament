@@ -242,6 +242,20 @@ describe('mất quyền ghi', () => {
     const s = await state();
     expect([s.match.mode, s.orphans.length]).toEqual(['closed', 1]);
   });
+
+  it('409 closed with a typed result: shows it, and keeps the unsent play', async () => {
+    await record(T, td('h1'), NOW);
+    server.status = 'final';
+    server.manual = { home: 14, away: 6 };
+    await flush(T, server);
+    const s = await state();
+    expect([s.match.mode, s.match.status, s.match.manual]).toEqual([
+      'closed',
+      'final',
+      { home: 14, away: 6 },
+    ]);
+    expect(s.orphans.map((p) => p.data)).toEqual([td('h1')]);
+  });
 });
 
 describe('hai tab', () => {

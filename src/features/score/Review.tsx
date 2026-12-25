@@ -19,6 +19,7 @@ import { Sheet } from '@/ui/Sheet';
 import { useTapGuard } from '@/ui/useTapGuard';
 import { periodName, SIDES, type Teams } from './labels';
 import { PlayLog } from './PlayLog';
+import { ScoreTiles } from './ScoreTiles';
 import { statText, unknownCount } from '@/features/shared/statText';
 
 export interface ReviewProps {
@@ -98,20 +99,7 @@ export function Review({ token, stage, teams, live, rows, confirmed, readOnly }:
         {t.score.summary}
         {confirmed && <span className="ml-2 text-xl text-turf">{t.score.confirmed}</span>}
       </h1>
-      <div className="grid grid-cols-2 gap-1.5">
-        {SIDES.map((side) => (
-          <div
-            key={side}
-            aria-label={t.score.scoreLabel(teams[side].name, score[side])}
-            role="group"
-            style={{ backgroundColor: teams[side].color }}
-            className="min-w-0 rounded-[10px] px-2 py-2 text-center text-white"
-          >
-            <p className="truncate font-semibold">{teams[side].name}</p>
-            <p className="font-display text-6xl font-bold leading-none">{score[side]}</p>
-          </div>
-        ))}
-      </div>
+      <ScoreTiles teams={teams} score={score} />
 
       {byPeriod.length > 0 && (
         <table aria-label={t.score.byPeriod} className="w-full table-fixed text-center">

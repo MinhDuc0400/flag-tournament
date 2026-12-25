@@ -16,6 +16,7 @@ import { Review } from './Review';
 import { RotateHint } from './RotateHint';
 import { SyncBadge } from './SyncBadge';
 import { Takeover, UnsentList } from './Takeover';
+import { TypedResult } from './TypedResult';
 
 export function ScorePage({ api = scoreApi }: { api?: ScoreApi }) {
   const { token = '' } = useParams();
@@ -152,6 +153,19 @@ function Stored({
   }
 
   if (mode !== 'write') {
+    // A final match without its clock was never scored here: its result was typed.
+    if (match.manual || (status === 'final' && !live)) {
+      return (
+        <Shell>
+          {left.length > 0 && (
+            <div className="p-2">
+              <UnsentList plays={left} teams={teams} periods={live?.clock.periods} />
+            </div>
+          )}
+          <TypedResult match={match} teams={teams} plays={plays} onCheck={() => open(false)} />
+        </Shell>
+      );
+    }
     return (
       <Shell>
         <div className="flex flex-col gap-2 p-2">

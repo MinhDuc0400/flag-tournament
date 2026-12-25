@@ -78,8 +78,8 @@ export function contextOf(bundle: OrganizerBundle, match: MatchView): ScoreConte
 async function snapshotOf(tx: Db, row: MatchRow): Promise<ScoreSnapshot> {
   const bundle = await bundleById(tx, row.tournamentId);
   const match = viewOf(bundle, row.id);
-  const { status, live, plays, lastPushAt } = match;
-  return { ctx: contextOf(bundle, match), status, live, plays, lastPushAt };
+  const { status, live, plays, lastPushAt, manual } = match;
+  return { ctx: contextOf(bundle, match), status, live, plays, lastPushAt, manual };
 }
 
 /** Read only, in one snapshot. */

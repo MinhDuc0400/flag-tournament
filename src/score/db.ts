@@ -5,7 +5,7 @@ import { ApiError, NetworkError, type ScoreApi } from '@/api/client';
 import type { ApiErrorCode, PushBody, ScoreContext, ScoreSnapshot } from '@/api/contract';
 import { activePlays, byOrd } from '@/domain/play';
 import { readFlags } from '@/domain/statLevels';
-import type { ClockState, ID, LiveState, MatchStatus, PlayRow } from '@/domain/types';
+import type { ClockState, ID, LiveState, MatchStatus, PlayRow, Side } from '@/domain/types';
 
 /** A push that has had no clear answer. It is resent exactly as it is until it gets one. */
 export interface PendingPush {
@@ -22,6 +22,8 @@ export interface LocalMatch {
   ctx: ScoreContext;
   status: MatchStatus;
   live: LiveState | null;
+  /** The organizer's typed result; it replaces the score from the plays. */
+  manual: Record<Side, number> | null;
   /** Goes up on every change of `live` or `status`. */
   rev: number;
   sentRev: number;
@@ -72,13 +74,14 @@ export class ScoreDb extends Dexie {
   }
 }
 
-/** Rows stored before `incomplete` had its own flag. `pending` stays as it is: it is resent verbatim. */
+/** Rows stored before `incomplete` had its own flag or `manual` was kept. `pending` stays as it is: it is resent verbatim. */
 function upgraded(match: LocalMatch | undefined): LocalMatch | undefined {
   // `get` of a row that is not there runs the hook too.
   if (!match) return match;
   const { ctx, live } = match;
   return {
     ...match,
+    manual: match.manual ?? null,
     ctx: { ...ctx, defaults: { ...ctx.defaults, stats: readFlags(ctx.defaults.stats) } },
     live: live && { ...live, stats: readFlags(live.stats) },
   };
@@ -171,6 +174,8 @@ export async function adopt(match: LocalMatch, snap: ScoreSnapshot): Promise<voi
     ctx,
     status,
     live,
+    // An older server does not send it.
+    manual: snap.manual ?? null,
     sentRev: rev,
     pending: null,
     unsettled: false,
@@ -193,14 +198,17 @@ export async function serverCopy(
   }
 }
 
-/** Hands over after a refused claim. A closed match then shows the server's result. */
+/**
+ * Hands over after a refused claim. A closed match then shows the server's result; so does one that was
+ * closed before and is now another device's, or a typed result since cleared would stay on screen.
+ */
 export async function settleLoss(
   match: LocalMatch,
   snap: ScoreSnapshot | null,
   mode: 'taken' | 'closed',
 ): Promise<void> {
   const stored = await surrender(match, snap, mode, { move: mode === 'taken' });
-  if (mode === 'closed' && snap) await adopt(stored, snap);
+  if (snap && (mode === 'closed' || match.mode === 'closed')) await adopt(stored, snap);
 }
 
 const LEASE_MS = 5000;

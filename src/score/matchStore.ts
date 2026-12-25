@@ -36,6 +36,7 @@ function freshMatch(token: string, writerId: ID, snap: ScoreSnapshot, mode: Loca
     ctx,
     status,
     live,
+    manual: snap.manual ?? null,
     ...counters,
     mode,
     pending: null,
@@ -62,6 +63,7 @@ async function merge(match: LocalMatch, snap: ScoreSnapshot): Promise<void> {
   await db.matches.put({
     ...match,
     ctx: snap.ctx,
+    manual: snap.manual ?? null,
     status: keep ? match.status : snap.status,
     live: keep ? match.live : snap.live,
     sentRev: keep ? match.sentRev : match.rev,

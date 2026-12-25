@@ -1,5 +1,5 @@
 import { renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/client';
 import { activePlays } from '@/domain/play';
 import { DEFAULT_CLOCK } from '@/domain/clock';
@@ -386,5 +386,26 @@ describe('hoàn tác sang hiệp', () => {
     await undo(T);
     const { clockState } = (await state()).match.live!;
     expect(clockState.runningSince).toBeNull();
+  });
+});
+
+describe('the typed result', () => {
+  it('reads as null from a row stored before it was kept', async () => {
+    await openMatch(T, server);
+    await db.matches.toCollection().modify((row) => {
+      delete (row as Partial<typeof row>).manual;
+    });
+    expect((await state()).match.manual).toBeNull();
+  });
+
+  it('is null when the server does not send one', async () => {
+    const claim = server.claim.bind(server);
+    vi.spyOn(server, 'claim').mockImplementation(async (...args) => {
+      const snap: Partial<Awaited<ReturnType<typeof claim>>> = await claim(...args);
+      delete snap.manual;
+      return snap as Awaited<ReturnType<typeof claim>>;
+    });
+    await openMatch(T, server);
+    expect((await db.matches.toArray())[0]).toHaveProperty('manual', null);
   });
 });

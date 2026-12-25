@@ -87,6 +87,8 @@ Ghi lại: iPhone ______ (iOS ___), Android ______ (Android ___).
 - [ ] Trên giải thử, cho một máy tài biên bật chế độ máy bay và ghi 2 play, ban tổ chức **Xóa giải** (trong **Cài đặt giải**), rồi
       tắt chế độ máy bay. Mong đợi: máy tài biên báo giải đã bị xóa, play vẫn còn, link xem báo không tìm thấy. Ban tổ chức vào mục
       **Đã xóa**, mở giải, **Khôi phục**. Mong đợi: trong khoảng 1 phút máy tài biên báo **Đã gửi hết**.
+- [ ] Mở link tài biên của trận vừa nhập tay. Mong đợi: thấy hai đội, tỉ số đã nhập và nút **Kiểm tra lại**. Bỏ kết quả
+      nhập tay rồi bấm nút đó: ghi trận được.
 
 ## G. Trang chỉ xem
 
