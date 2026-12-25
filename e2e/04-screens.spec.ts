@@ -323,6 +323,54 @@ test('a press shows, but not while taps are ignored', async ({ browser }) => {
   await context.close();
 });
 
+test('on its side the scoring screen asks to be turned, and keeps the question', async ({ browser }) => {
+  const organizer = await openAs(browser, 'viewer');
+  const bundle = await createTournament(organizer.page, BIG);
+  const { page, context } = await openAs(browser, 'referee');
+  const hint = page.getByText('Xoay dọc điện thoại để ghi trận');
+  const upright = () => page.setViewportSize({ width: 360, height: 640 });
+  const onItsSide = () => page.setViewportSize({ width: 640, height: 360 });
+  /** Whether a finger on the middle of `name` would land on the hint. */
+  const covered = async (name: string) => {
+    const box = (await button(page, name).boundingBox())!;
+    return page.evaluate(
+      ([x, y]) => document.elementFromPoint(x!, y!)?.closest('.rotate-hint') != null,
+      [box.x + box.width / 2, box.y + box.height / 2],
+    );
+  };
+
+  await page.goto(`/g/${tokenOf(bundle, 'rr1')}`);
+  await expect(button(page, 'Bắt đầu')).toBeVisible();
+  await onItsSide();
+  await expect(hint).toHaveCount(0);
+  await upright();
+  await begin(page, tokenOf(bundle, 'rr1'), 'Cơ bản');
+  await tap(button(page, 'Bắt được'));
+  await heading(page, 'Ai bắt?');
+  await expect(hint).toBeHidden();
+
+  await onItsSide();
+  await expect(hint).toBeVisible();
+  expect(await covered('Hoàn tác')).toBe(true);
+  await upright();
+  await expect(hint).toBeHidden();
+  await heading(page, 'Ai bắt?');
+  await check(page, 'turned back');
+
+  await tap(button(page, 'Quay lại'));
+  await tap(button(page, 'Khác'));
+  await tap(button(page, 'Chỉnh điểm'));
+  // Upright with the keyboard open: wider than high, and still not a phone on its side.
+  await page.setViewportSize({ width: 360, height: 340 });
+  await expect(hint).toBeHidden();
+  await onItsSide();
+  await expect(hint).toBeVisible();
+  expect(await covered('Đóng')).toBe(true);
+
+  await organizer.context.close();
+  await context.close();
+});
+
 test('sign-in, home and every setup step', async ({ page }) => {
   await page.goto('/');
   await expect(button(page, 'Đăng nhập thử (test)')).toBeVisible();

@@ -13,6 +13,7 @@ import { teamsOf } from './labels';
 import { LiveMatch } from './LiveMatch';
 import { PreMatch } from './PreMatch';
 import { Review } from './Review';
+import { RotateHint } from './RotateHint';
 import { SyncBadge } from './SyncBadge';
 import { Takeover, UnsentList } from './Takeover';
 
@@ -178,6 +179,7 @@ function Stored({
       <Shell fixed>
         {badge}
         <LiveMatch token={token} teams={teams} live={live} rows={plays} orphans={orphans} />
+        <RotateHint />
       </Shell>
     );
   }

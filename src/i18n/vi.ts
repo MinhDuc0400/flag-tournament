@@ -44,6 +44,8 @@ export const t = {
     period: (n: number) => `Sang hiệp ${n}`,
   },
   score: {
+    rotate: 'Xoay dọc điện thoại để ghi trận',
+    rotateHint: 'Trận và đồng hồ vẫn giữ nguyên. Màn không xoay thì tắt khóa xoay trong cài đặt máy.',
     // Page states
     loading: 'Đang mở trận\u2026',
     offlineNew: 'Cần có mạng khi mở link lần đầu',
