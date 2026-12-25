@@ -37,7 +37,7 @@ export function PlayerGrid({ players, side, color, question, onPick, columns }: 
           aria-label={`#${player.jersey} ${player.name}`}
           onClick={guard(() => onPick(player.id))}
           style={{ backgroundColor: color }}
-          className="flex min-h-0 min-w-0 select-none flex-col items-center justify-center overflow-hidden rounded-[10px] px-1 text-white active:opacity-80"
+          className="flex min-h-0 min-w-0 select-none flex-col items-center justify-center overflow-hidden rounded-[10px] px-1 text-white"
         >
           <span className="font-display text-[30px] font-bold leading-none">{player.jersey}</span>
           <span className="w-full truncate text-center text-sm font-semibold leading-tight">

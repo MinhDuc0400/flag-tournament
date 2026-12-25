@@ -21,3 +21,18 @@ a {
   outline: 3px solid #ffb000;
   outline-offset: 2px;
 }
+/* Pressed: smaller, and every colour moves towards grey, so it shows on dark, light and team colours. */
+button:active:enabled {
+  transform: scale(0.96);
+  filter: invert(0.25);
+}
+/* useTapGuard is dropping taps: dimmed, and a press must not look taken. */
+[data-settling] button:enabled,
+button[data-settling]:enabled {
+  opacity: 0.55;
+}
+[data-settling] button:active:enabled,
+button[data-settling]:active:enabled {
+  transform: none;
+  filter: none;
+}

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { t } from '@/i18n/vi';
 import { Button } from './Button';
 import { Sheet } from './Sheet';
@@ -11,7 +12,8 @@ export interface ConfirmSheetProps {
 }
 
 function Buttons({ question, onConfirm, onClose }: Omit<ConfirmSheetProps, 'title'>) {
-  const guard = useTapGuard(question);
+  const confirm = useRef<HTMLButtonElement>(null);
+  const guard = useTapGuard(question, confirm);
   return (
     <>
       <p className="mb-3 text-lg">{question}</p>
@@ -19,7 +21,7 @@ function Buttons({ question, onConfirm, onClose }: Omit<ConfirmSheetProps, 'titl
         <Button size="lg" onClick={onClose}>
           {t.score.cancel}
         </Button>
-        <Button size="lg" variant="dark" onClick={guard(onConfirm)}>
+        <Button ref={confirm} size="lg" variant="dark" onClick={guard(onConfirm)}>
           {t.score.confirm}
         </Button>
       </div>

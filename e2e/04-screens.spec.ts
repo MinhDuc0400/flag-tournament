@@ -9,6 +9,7 @@ import {
   createTournament,
   homeScreen,
   openAs,
+  pastTapGuard,
   signIn,
   tap,
   tokenOf,
@@ -286,6 +287,39 @@ test('scoring screens, basic, light and points only, and a taken match', async (
   await check(page, 'points only: extra point');
 
   for (const person of [organizer, other]) await person.context.close();
+  await context.close();
+});
+
+test('a press shows, but not while taps are ignored', async ({ browser }) => {
+  const organizer = await openAs(browser, 'viewer');
+  const bundle = await createTournament(organizer.page, BIG);
+  const { page, context } = await openAs(browser, 'referee');
+  await begin(page, tokenOf(bundle, 'rr1'), 'Cơ bản');
+  await heading(page, 'Play vừa rồi ra sao?');
+
+  const caught = button(page, 'Bắt được');
+  await pastTapGuard(page);
+  await caught.hover();
+  await page.mouse.down();
+  await expect(caught).toHaveCSS('filter', 'invert(0.25)');
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  await heading(page, 'Play vừa rồi ra sao?');
+
+  // In one go, so that the look comes well inside the 300 ms.
+  const settling = await caught.evaluate(async (el: HTMLElement) => {
+    el.click();
+    await new Promise((done) => requestAnimationFrame(done));
+    const cell = document.querySelector('[data-testid="players"] button')!;
+    return {
+      marked: document.querySelector('[data-settling]') !== null,
+      opacity: getComputedStyle(cell).opacity,
+    };
+  });
+  expect(settling).toEqual({ marked: true, opacity: '0.55' });
+  await expect.poll(() => anyPlayer(page).evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+
+  await organizer.context.close();
   await context.close();
 });
 

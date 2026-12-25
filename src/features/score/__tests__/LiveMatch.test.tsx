@@ -398,6 +398,18 @@ describe('stale questions', () => {
   });
 });
 
+describe('while taps are ignored', () => {
+  it('marks the question and the footer, not the clock', async () => {
+    renderScore(makeServer());
+    await tap(t.score.actions.pull);
+    const area = screen.getByTestId('players').closest('[data-settling]');
+    expect(area).not.toBeNull();
+    expect(button(s.undo).closest('[data-settling]')).toBe(area);
+    expect(button(new RegExp(s.startClock)).closest('[data-settling]')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('players').closest('[data-settling]')).toBeNull());
+  });
+});
+
 describe('clock and sync', () => {
   it('beeps once when time runs out and stays in the period', async () => {
     renderScore(makeServer({ live: { clockState: { runningSince: Date.now(), remainingMs: 300 } } }));

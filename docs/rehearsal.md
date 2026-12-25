@@ -44,6 +44,8 @@ Ghi lại: iPhone ______ (iOS ___), Android ______ (Android ___).
       đồng hồ đổi đỏ, hiệp không tự kết thúc.
 - [ ] Làm lại trên iPhone khi gạt nút **im lặng** và khi mở to tiếng. Ghi lại lúc nào nghe được. Ngoài sân ồn có nghe
       không?
+- [ ] Nhấn giữ một nút trên cả hai máy. Mong đợi: nút đổi màu ngay khi chạm. Ngay sau khi đổi màn,
+      các nút mờ đi một thoáng rồi mới bấm được; ghi lại nếu thấy chậm hoặc khó chịu.
 
 ## D. Mất mạng (làm trên **cả iPhone và Android**)
 

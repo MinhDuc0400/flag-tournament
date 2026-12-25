@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/vi';
 import { Button } from '../Button';
+import { ConfirmSheet } from '../ConfirmSheet';
 import { Field } from '../Field';
 import { PlayerGrid } from '../PlayerGrid';
 import { Segmented } from '../Segmented';
@@ -71,6 +72,37 @@ describe('Sheet', () => {
     fireEvent.mouseDown(screen.getByTestId('sheet-backdrop'));
     fireEvent.click(screen.getByRole('button', { name: t.common.close }));
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('ConfirmSheet', () => {
+  // Also after a failure: fake timers must not reach the next test.
+  afterEach(() => void vi.useRealTimers());
+  const sheet = () => (
+    <ConfirmSheet title="Khác" question="Chắc chưa?" onConfirm={() => {}} onClose={() => {}} />
+  );
+  const confirm = () => screen.getByRole('button', { name: t.score.confirm });
+
+  it('marks the confirm button, not cancel, while its taps are dropped', () => {
+    vi.useFakeTimers();
+    render(sheet());
+    expect(confirm()).toHaveAttribute('data-settling');
+    expect(screen.getByRole('button', { name: t.score.cancel })).not.toHaveAttribute('data-settling');
+    vi.advanceTimersByTime(299);
+    expect(confirm()).toHaveAttribute('data-settling');
+    vi.advanceTimersByTime(2);
+    expect(confirm()).not.toHaveAttribute('data-settling');
+  });
+
+  it('leaves no timer behind when closed early', () => {
+    vi.useFakeTimers();
+    const { unmount } = render(sheet());
+    // jsdom queues a 0 ms timer of its own when the sheet takes the focus: run those first.
+    vi.advanceTimersByTime(0);
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    vi.advanceTimersByTime(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

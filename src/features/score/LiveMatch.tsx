@@ -88,7 +88,8 @@ export function LiveMatch({ token, teams, live, rows, orphans }: LiveMatchProps)
   const who = overlay?.kind === 'who' ? overlay : null;
   const ask = who?.asks[who.asks.length - 1];
   const screen = `${basis}|${overlay?.kind === 'qb' ? 'qb' : ''}|${who?.asks.length ?? 0}`;
-  const guard = useTapGuard(screen);
+  const area = useRef<HTMLDivElement>(null);
+  const guard = useTapGuard(screen, area);
 
   /**
    * One write at a time: a second tap while the first is being saved is dropped.
@@ -235,34 +236,37 @@ export function LiveMatch({ token, teams, live, rows, orphans }: LiveMatchProps)
         onToggle={toggleClock}
       />
       {failed && <ErrorBanner className="mx-1.5">{t.score.writeError}</ErrorBanner>}
-      <main onClickCapture={primeBeep} className="flex min-h-0 flex-1 flex-col gap-1.5 px-1.5 pb-1.5">
-        {body}
-      </main>
-      <footer className="shrink-0 border-t border-ink/20 px-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1">
-        <p className="line-clamp-2 min-h-[20px] text-sm font-semibold leading-tight">
-          {lastPlay ? playText(lastPlay, teams, live.clock.periods) : t.score.noPlay}
-        </p>
-        <div className="mt-1 grid auto-cols-fr grid-flow-col gap-1.5">
-          <Button disabled={!lastPlay} onClick={guard(() => void save(() => undo(token)))}>
-            {t.score.undo}
-          </Button>
-          {!points && !xpSide && !who && overlay?.kind !== 'qb' && (
-            <Button onClick={guard(() => add({ type: 'possession', side: other(offense), period }))}>
-              {t.score.changeBall}
+      {/* Not keyed by `screen`: the question inside keeps its choices, such as a 2-point extra point. */}
+      <div ref={area} className="contents">
+        <main onClickCapture={primeBeep} className="flex min-h-0 flex-1 flex-col gap-1.5 px-1.5 pb-1.5">
+          {body}
+        </main>
+        <footer className="shrink-0 border-t border-ink/20 px-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1">
+          <p className="line-clamp-2 min-h-[20px] text-sm font-semibold leading-tight">
+            {lastPlay ? playText(lastPlay, teams, live.clock.periods) : t.score.noPlay}
+          </p>
+          <div className="mt-1 grid auto-cols-fr grid-flow-col gap-1.5">
+            <Button disabled={!lastPlay} onClick={guard(() => void save(() => undo(token)))}>
+              {t.score.undo}
             </Button>
-          )}
-          {/* Elsewhere "Khác" is one of the main buttons; a timeout can be called before an extra point. */}
-          {xpSide && !who && overlay?.kind !== 'qb' && (
-            <Button onClick={guard(() => show('more'))}>{t.score.more}</Button>
-          )}
-          {/* In the footer so that it costs the grid above no height. */}
-          {orphans.length > 0 && (
-            <Button variant="pick" onClick={() => show('orphans')}>
-              {t.score.oldPlays(orphans.length)}
-            </Button>
-          )}
-        </div>
-      </footer>
+            {!points && !xpSide && !who && overlay?.kind !== 'qb' && (
+              <Button onClick={guard(() => add({ type: 'possession', side: other(offense), period }))}>
+                {t.score.changeBall}
+              </Button>
+            )}
+            {/* Elsewhere "Khác" is one of the main buttons; a timeout can be called before an extra point. */}
+            {xpSide && !who && overlay?.kind !== 'qb' && (
+              <Button onClick={guard(() => show('more'))}>{t.score.more}</Button>
+            )}
+            {/* In the footer so that it costs the grid above no height. */}
+            {orphans.length > 0 && (
+              <Button variant="pick" onClick={() => show('orphans')}>
+                {t.score.oldPlays(orphans.length)}
+              </Button>
+            )}
+          </div>
+        </footer>
+      </div>
 
       {overlay?.kind === 'more' && (
         <MoreSheet teams={teams} plays={plays} clock={live.clock} qb={qb} onChoose={choose} onClose={close} />

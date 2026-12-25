@@ -1,5 +1,5 @@
 /** The summary the main referee reads before confirming; read only once it can no longer change. */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   activePlays,
   canConfirm,
@@ -36,7 +36,8 @@ export function Review({ token, stage, teams, live, rows, confirmed, readOnly }:
   const [logOpen, setLogOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const guard = useTapGuard('review');
+  const actions = useRef<HTMLDivElement>(null);
+  const guard = useTapGuard('review', actions);
 
   const score = scoreOf(plays);
   const byPeriod = scoreByPeriod(plays);
@@ -143,7 +144,7 @@ export function Review({ token, stage, teams, live, rows, confirmed, readOnly }:
       )}
 
       {!readOnly && (
-        <div className="flex flex-col gap-2">
+        <div ref={actions} className="flex flex-col gap-2">
           {failed && <ErrorBanner>{t.score.writeError}</ErrorBanner>}
           {confirmable ? (
             <Button

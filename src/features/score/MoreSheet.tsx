@@ -1,5 +1,5 @@
 /** Everything that is not an ordinary play, and the small forms behind it. */
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { isOvertime } from '@/domain/clock';
 import { currentPeriod, timeoutsLeft } from '@/domain/play';
 import type { ClockConfig, Play, Side, Who } from '@/domain/types';
@@ -52,12 +52,13 @@ function Item({
 }
 
 function Items({ teams, plays, clock, qb, onChoose }: Omit<MoreSheetProps, 'onClose'>) {
-  const guard = useTapGuard('more');
+  const grid = useRef<HTMLDivElement>(null);
+  const guard = useTapGuard('more', grid);
   const period = currentPeriod(plays);
   const choose = (choice: MoreChoice) => guard(() => onChoose(choice));
   const jersey = (side: Side) => teams[side].players.find((p) => p.id === qb[side])?.jersey;
   return (
-    <div className="grid grid-cols-2 gap-1.5">
+    <div ref={grid} className="grid grid-cols-2 gap-1.5">
       {SIDES.map((side) => (
         <Item
           key={`safety-${side}`}
