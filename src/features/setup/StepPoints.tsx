@@ -24,7 +24,7 @@ export function StepPoints({ setup, update, issues }: StepProps) {
           ))}
         </div>
         {issues.some((issue) => issue.code === 'pointsOrder') && (
-          <p className="text-sm font-semibold text-[#b22a12]">{t.setup.issues.pointsOrder}</p>
+          <p className="text-sm font-semibold text-danger">{t.setup.issues.pointsOrder}</p>
         )}
       </section>
       <section className="flex flex-col gap-2">

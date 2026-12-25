@@ -5,7 +5,7 @@ export function ErrorBanner({ children, className = '' }: { children: ReactNode;
   return (
     <p
       role="alert"
-      className={`rounded-md bg-[#b22a12] px-2 py-1 text-sm font-semibold text-white ${className}`.trim()}
+      className={`rounded-md bg-danger px-2 py-1 text-sm font-semibold text-white ${className}`.trim()}
     >
       {children}
     </p>

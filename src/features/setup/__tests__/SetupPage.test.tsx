@@ -186,6 +186,13 @@ describe('setup steps', () => {
     expect(screen.queryByText(s.schedule.remakeNote)).toBeNull();
   });
 
+  it('marks the chosen format in black', async () => {
+    show(new FakeOrganizer(fullSetup()), '/t/t1/setup/format');
+    const label = (await screen.findByRole('radio', { name: s.format.names.rr })).closest('label');
+    expect(label).toHaveClass('has-[:checked]:bg-ink');
+    expect(label).not.toHaveClass('has-[:checked]:bg-pick');
+  });
+
   it('locks what cannot change once a match has started', async () => {
     const api = new FakeOrganizer(fullSetup());
     const used = api.bundle.setup.teams[0]!.players[0]!;

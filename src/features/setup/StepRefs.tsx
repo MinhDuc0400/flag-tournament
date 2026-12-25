@@ -97,7 +97,9 @@ export function StepRefs({ setup, update }: StepProps) {
         />
         <LevelHint flags={setup.stats} />
         {level === 'custom' && (
-          <p className="self-start rounded-md bg-pick px-2 py-1 text-sm font-bold">{t.setup.refs.custom}</p>
+          <p className="self-start rounded-md bg-ink px-2 py-1 text-white text-sm font-bold">
+            {t.setup.refs.custom}
+          </p>
         )}
         <p className="text-sm">{t.setup.refs.always}</p>
         {KINDS.map((kind) => {

@@ -73,7 +73,7 @@ export function TeamEditor({
         onChange={(e) => change((x) => ({ ...x, name: e.target.value }))}
       />
       {teamProblems.map((issue) => (
-        <p key={issue.code} className="-mt-2 text-sm font-semibold text-[#b22a12]">
+        <p key={issue.code} className="-mt-2 text-sm font-semibold text-danger">
           {t.setup.issues[issue.code]}
         </p>
       ))}
@@ -144,7 +144,7 @@ export function TeamEditor({
                   </Button>
                 </div>
                 {problems.map((issue) => (
-                  <p key={issue.code} className="text-sm font-semibold text-[#b22a12]">
+                  <p key={issue.code} className="text-sm font-semibold text-danger">
                     {t.setup.issues[issue.code]}
                   </p>
                 ))}

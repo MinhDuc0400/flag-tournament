@@ -116,7 +116,7 @@ export function StepReview({
                 <button
                   type="button"
                   onClick={() => open(issue)}
-                  className="min-h-[46px] w-full break-words rounded-[10px] border-2 border-[#b22a12] px-3 py-2 text-left text-sm font-semibold"
+                  className="min-h-[46px] w-full break-words rounded-[10px] border-2 border-danger px-3 py-2 text-left text-sm font-semibold"
                 >
                   {describe(issue)} <span aria-hidden="true">›</span>
                 </button>

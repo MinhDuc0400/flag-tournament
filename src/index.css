@@ -18,7 +18,7 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 *:focus-visible {
-  outline: 3px solid #ffb000;
+  outline: 3px solid theme('colors.focus');
   outline-offset: 2px;
 }
 /* Pressed: smaller, and every colour moves towards grey, so it shows on dark, light and team colours. */

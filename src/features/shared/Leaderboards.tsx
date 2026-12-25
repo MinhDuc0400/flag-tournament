@@ -107,7 +107,7 @@ function BoardSection({
       <h2 ref={title} id={titleId} className="font-display text-2xl font-bold">
         {t.boards.names[board.key]}
       </h2>
-      {lacks && <p className="text-sm font-semibold text-[#8a5a00]">{t.boards.missing(lacks)}</p>}
+      {lacks && <p className="text-sm font-semibold text-caution">{t.boards.missing(lacks)}</p>}
       {board.rows.length === 0 ? (
         <p className="text-sm">{t.boards.empty}</p>
       ) : (
@@ -155,7 +155,7 @@ export function Leaderboards({ bundle, onPlayer }: { bundle: Bundle; onPlayer?: 
     <div className="flex flex-col gap-4">
       <div className="text-sm">
         <p className="text-ink/70">{t.boards.averageNote}</p>
-        {lacks && <p className="font-semibold text-[#8a5a00]">{t.boards.missingAll(lacks)}</p>}
+        {lacks && <p className="font-semibold text-caution">{t.boards.missingAll(lacks)}</p>}
       </div>
       {boards.map((board) => (
         <BoardSection

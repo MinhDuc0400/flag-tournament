@@ -46,9 +46,7 @@ export function StepTeams({ people, ...props }: StepProps & { people: PeopleSour
           <span className="w-full truncate text-lg font-bold">{name}</span>
           <span className="text-sm">
             {t.setup.team.players(item.players.length)}
-            {count > 0 && (
-              <span className="font-semibold text-[#b22a12]"> · {t.setup.team.issues(count)}</span>
-            )}
+            {count > 0 && <span className="font-semibold text-danger"> · {t.setup.team.issues(count)}</span>}
           </span>
         </button>
         {seeded && (

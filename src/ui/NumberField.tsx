@@ -47,7 +47,7 @@ export function NumberField({ label, value, min, max, decimal, disabled, onChang
         }}
       />
       {invalid && (
-        <span role="alert" className="text-sm font-semibold text-[#b22a12]">
+        <span role="alert" className="text-sm font-semibold text-danger">
           {t.number.range(min, max, value)}
         </span>
       )}

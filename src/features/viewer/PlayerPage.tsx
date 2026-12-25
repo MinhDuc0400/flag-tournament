@@ -55,7 +55,7 @@ function Matches({ bundle, record }: { bundle: Bundle; record: PlayerRecord }) {
               </span>
               <span className="block text-sm">{statText(line, recorded) || t.view.nothing}</span>
               {incomplete && (
-                <span className="block text-sm font-semibold text-[#8a5a00]">{t.view.incomplete}</span>
+                <span className="block text-sm font-semibold text-caution">{t.view.incomplete}</span>
               )}
             </Link>
           </li>
@@ -83,7 +83,7 @@ function Player({ bundle, id }: { bundle: Bundle; id: ID }) {
       </header>
       <p className="text-sm text-ink/70">{t.view.confirmedOnly}</p>
       {missing.length > 0 && (
-        <p className="text-sm font-semibold text-[#8a5a00]">{t.boards.missing(missing.join(', '))}</p>
+        <p className="text-sm font-semibold text-caution">{t.boards.missing(missing.join(', '))}</p>
       )}
       <section aria-label={t.view.numbers}>
         <dl className="grid grid-cols-2 gap-2">

@@ -13,12 +13,12 @@ export function StepFormat({ setup, update, started }: StepProps) {
         {FORMATS.map((format) => (
           <label
             key={format}
-            className="flex min-h-[60px] items-center gap-3 rounded-[10px] bg-soft p-3 has-[:checked]:bg-pick has-[:disabled]:opacity-60"
+            className="flex min-h-[60px] items-center gap-3 rounded-[10px] bg-soft p-3 has-[:checked]:bg-ink has-[:checked]:text-white has-[:disabled]:opacity-60"
           >
             <input
               type="radio"
               name="format"
-              className="h-5 w-5 shrink-0 accent-ink"
+              className="h-5 w-5 shrink-0 accent-ink checked:accent-white"
               aria-label={t.setup.format.names[format]}
               checked={setup.format === format}
               onChange={() => update((s) => ({ ...s, format }))}

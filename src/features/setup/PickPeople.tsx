@@ -63,7 +63,7 @@ export function PickPeople({
             onChange={(e) => setJersey(digits(e.target.value))}
           />
           {repeated && (
-            <p role="alert" className="text-sm font-semibold text-[#b22a12]">
+            <p role="alert" className="text-sm font-semibold text-danger">
               {t.setup.issues.jerseyDuplicate}
             </p>
           )}

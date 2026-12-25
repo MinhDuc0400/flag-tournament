@@ -39,12 +39,12 @@ export function PasteRoster({
         className="w-full rounded-[10px] border border-ink/30 bg-white p-2 text-base"
       />
       {left.bad > 0 && (
-        <p role="alert" className="text-sm font-semibold text-[#b22a12]">
+        <p role="alert" className="text-sm font-semibold text-danger">
           {t.setup.paste.bad(left.bad)}
         </p>
       )}
       {left.over > 0 && (
-        <p role="alert" className="text-sm font-semibold text-[#b22a12]">
+        <p role="alert" className="text-sm font-semibold text-danger">
           {t.setup.paste.full(left.over)}
         </p>
       )}

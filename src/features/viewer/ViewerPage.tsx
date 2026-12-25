@@ -64,7 +64,7 @@ function Rosters({ bundle, open }: { bundle: Bundle; open: Opens }) {
                 <span className="w-9 shrink-0 font-display text-xl font-bold">{player.jersey}</span>
                 <span className="min-w-0 flex-1 break-words font-semibold">{player.name}</span>
                 {player.isQb && (
-                  <span className="shrink-0 rounded bg-pick px-2 text-sm font-bold">{t.view.qb}</span>
+                  <span className="shrink-0 rounded bg-soft px-2 text-sm font-bold">{t.view.qb}</span>
                 )}
               </button>
             </li>

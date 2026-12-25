@@ -418,6 +418,9 @@ describe('clock and sync', () => {
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(beep).toHaveBeenCalledTimes(1);
     expect(clock).toHaveAttribute('data-time-up', 'true');
+    // Yellow: red means an error or a deletion, and a team may be red.
+    expect(clock).toHaveClass('bg-pick');
+    expect(clock).not.toHaveClass('bg-danger');
     expect(await stored()).toEqual([]);
   });
 

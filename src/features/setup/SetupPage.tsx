@@ -157,7 +157,7 @@ function Editor({ id, step, api }: { id: string; step: Step; api: OrganizerApi }
       </header>
 
       {saveState === 'stale' && (
-        <div className="flex flex-col gap-1.5 rounded-[10px] border-2 border-[#b22a12] p-3">
+        <div className="flex flex-col gap-1.5 rounded-[10px] border-2 border-danger p-3">
           <p role="alert" className="font-bold">
             {t.setup.stale}
           </p>

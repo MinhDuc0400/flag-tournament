@@ -35,10 +35,10 @@ function ClockButton({ clock, state, breakUntil, period, onToggle }: ClockProps)
   const resting = !running && breakUntil !== null && breakUntil > now;
   const timeUp = left === 0;
   const colors = timeUp
-    ? 'bg-[#b22a12] text-white'
+    ? 'bg-pick text-ink'
     : running
       ? 'bg-ink text-white'
-      : 'bg-white text-ink shadow-[inset_0_0_0_3px_#0c1712]';
+      : 'bg-white text-ink shadow-[inset_0_0_0_3px_theme(colors.ink)]';
   return (
     <button
       type="button"

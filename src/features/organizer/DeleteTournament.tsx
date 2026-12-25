@@ -24,7 +24,7 @@ export function DeleteTournament({
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <Button className="border-2 border-[#b22a12]" disabled={busy} onClick={() => setAsking(true)}>
+      <Button className="border-2 border-danger" disabled={busy} onClick={() => setAsking(true)}>
         {t.state.delete}
       </Button>
       {asking && (
