@@ -69,7 +69,10 @@ export function useTapClock(): void {
   vi.spyOn(performance, 'now').mockImplementation(() => realNow() + skew);
 }
 
+const rendered: FakeServer[] = [];
+
 export function renderScore(server: FakeServer) {
+  rendered.push(server);
   const router = createMemoryRouter([{ path: '/g/:token', element: <ScorePage api={server} /> }], {
     initialEntries: ['/g/tok'],
   });
@@ -93,6 +96,9 @@ export const stored = async (): Promise<Play[]> => activePlays((await readMatch(
 
 /** Empties the database without closing it: a send left over from the last test may still be running. */
 export async function emptyDb(): Promise<void> {
+  // An open or a send of an earlier test can still be waiting for the send lock, and every test uses the same
+  // token. Out of reach, its server cannot answer into the next test's database.
+  for (const server of rendered.splice(0)) server.offline = true;
   await Promise.all(db.tables.map((table) => table.clear()));
   localStorage.clear();
 }
