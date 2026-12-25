@@ -48,6 +48,14 @@ export function shownScore(match: MatchView): Record<Side, number> | null {
   return match.status === 'scheduled' && !match.manual ? null : matchScore(match);
 }
 
+/** Null until the match is final, and in a draw. */
+export function winnerOf(match: MatchView): Side | null {
+  if (match.status !== 'final') return null;
+  const { home, away } = matchScore(match);
+  if (home === away) return null;
+  return home > away ? 'home' : 'away';
+}
+
 export function statusLabel(match: MatchView): string {
   const status = t.status[match.status];
   if (match.status === 'live' || match.status === 'review') return `${status} · ${t.status.unconfirmed}`;

@@ -5,6 +5,7 @@ import type { Play } from '@/domain/types';
 import { t } from '@/i18n/vi';
 import { BoxScore } from '../BoxScore';
 import { Champion } from '../Champion';
+import { winnerOf } from '../labels';
 import { Leaderboards } from '../Leaderboards';
 import { MatchCard } from '../MatchCard';
 import { StandingsTable } from '../StandingsTable';
@@ -90,6 +91,69 @@ describe('MatchCard', () => {
     render(<MatchCard bundle={semi} match={semi.matches.at(-1)!} onOpen={() => {}} />);
     expect(screen.getByText('Thắng bán kết 1')).toBeInTheDocument();
     expect(screen.getByText('Thắng bán kết 2')).toBeInTheDocument();
+  });
+});
+
+describe('winnerOf', () => {
+  const winner = (patch: Parameters<typeof withMatch>[2]) =>
+    winnerOf(withMatch(makeBundle(), 'rr1', patch).matches[0]!);
+  const awayTd: Play = { type: 'td', side: 'away', period: 1, r: null, passer: null };
+
+  it('names the side ahead of a final match, from plays or a typed result', () => {
+    expect(winner({ status: 'final', plays: rows(td) })).toBe('home');
+    expect(winner({ status: 'final', plays: rows(awayTd) })).toBe('away');
+    expect(winner({ status: 'final', manual: { home: 12, away: 6 } })).toBe('home');
+    expect(winner({ status: 'final', manual: { home: 6, away: 12 } })).toBe('away');
+  });
+
+  it('is null for a draw and for a match not finished', () => {
+    expect(winner({ status: 'final', plays: rows(td, awayTd) })).toBeNull();
+    expect(winner({ status: 'final', manual: { home: 0, away: 0 } })).toBeNull();
+    expect(winner({})).toBeNull();
+    expect(winner({ status: 'live', plays: rows(td) })).toBeNull();
+    expect(winner({ status: 'review', plays: rows(td) })).toBeNull();
+  });
+});
+
+describe('MatchCard results', () => {
+  const card = (patch: Parameters<typeof withMatch>[2]) => {
+    const bundle = withMatch(makeBundle(), 'rr1', patch);
+    const { container } = render(<MatchCard bundle={bundle} match={bundle.matches[0]!} onOpen={() => {}} />);
+    return {
+      text: container.textContent,
+      results: [...container.querySelectorAll('[data-result]')].map((row) => row.getAttribute('data-result')),
+    };
+  };
+
+  it('marks the winner and the loser of a finished match', () => {
+    expect(card({ status: 'final', manual: { home: 12, away: 6 } }).results).toEqual(['won', 'lost']);
+  });
+
+  it('shows a typed 0-0 as a draw with a score', () => {
+    const { results, text } = card({ status: 'final', manual: { home: 0, away: 0 } });
+    expect(results).toEqual(['drawn', 'drawn']);
+    expect(text).toContain('Cá Mập0');
+    expect(text).toContain('Sao Đỏ0');
+  });
+
+  it('names no winner while a match is being played', () => {
+    const { results, text } = card({ status: 'live', plays: rows(td) });
+    expect(results).toEqual([]);
+    expect(text).toContain('Cá Mập6');
+  });
+
+  it('shows no number before the start', () => {
+    const { results, text } = card({});
+    expect(results).toEqual([]);
+    expect(text).toContain('Cá MậpSao Đỏ');
+  });
+
+  it('leaves the stripe of an undecided side without a colour', () => {
+    const bundle = makeBundle('rrFinal');
+    render(<MatchCard bundle={bundle} match={bundle.matches.at(-1)!} onOpen={() => {}} />);
+    const name = screen.getByText('Hạng 1 vòng tròn');
+    const stripe = name.parentElement!.firstElementChild as HTMLElement;
+    expect(stripe.style.backgroundColor).toBe('');
   });
 });
 

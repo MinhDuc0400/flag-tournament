@@ -4,7 +4,8 @@ import type { Bundle, MatchView } from '@/api/contract';
 import { effectiveClock, effectiveFlags } from '@/domain/bundle';
 import { PlayLog } from '@/features/score/PlayLog';
 import { BoxScore } from '@/features/shared/BoxScore';
-import { matchName, shownScore, sideName, SIDES, statusLabel, teamColor } from '@/features/shared/labels';
+import { matchName, shownScore, sideName, SIDES, teamColor } from '@/features/shared/labels';
+import { MatchStatus } from '@/features/shared/MatchStatus';
 import { teamsForLog } from '@/features/shared/teamsForLog';
 import { t } from '@/i18n/vi';
 import { BackButton } from './BackButton';
@@ -30,8 +31,8 @@ function Score({ bundle, match }: { bundle: Bundle; match: MatchView }) {
           {score && <span className="font-display text-5xl">{score[side]}</span>}
         </p>
       ))}
-      <p className={match.status === 'live' ? 'font-bold text-[#b22a12]' : 'font-semibold'}>
-        {statusLabel(match)}
+      <p>
+        <MatchStatus match={match} />
       </p>
     </section>
   );
