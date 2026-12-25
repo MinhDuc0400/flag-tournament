@@ -9,7 +9,8 @@ import { canShare, copyText, shareLink } from '@/lib/share';
 import { Button } from '@/ui/Button';
 
 function Row({ bundle, match }: { bundle: OrganizerBundle; match: MatchView }) {
-  const [said, setSaid] = useState<string | null>(null);
+  // Said about one link: a new one has not been copied or sent.
+  const [said, setSaid] = useState<{ url: string; text: string | null } | null>(null);
   const name = matchName(match);
   const sides = `${sideName(bundle, match, 'home')} - ${sideName(bundle, match, 'away')}`;
   const referees = [match.refMainId, match.refSideId]
@@ -17,10 +18,10 @@ function Row({ bundle, match }: { bundle: OrganizerBundle; match: MatchView }) {
     .join(', ');
   const url = `${location.origin}/g/${bundle.tokens[match.id] ?? ''}`;
 
-  const copy = async () => setSaid((await copyText(url)) ? t.qr.copied : t.qr.copyInMatch);
+  const copy = async () => setSaid({ url, text: (await copyText(url)) ? t.qr.copied : t.qr.copyInMatch });
   const share = async () => {
     const result = await shareLink({ title: name, text: `${name}, ${match.startTime}: ${sides}`, url });
-    setSaid(result === 'failed' ? t.qr.shareFailed : null);
+    setSaid({ url, text: result === 'failed' ? t.qr.shareFailed : null });
   };
 
   return (
@@ -43,9 +44,9 @@ function Row({ bundle, match }: { bundle: OrganizerBundle; match: MatchView }) {
       </div>
       <p className="break-words text-sm font-semibold">{sides}</p>
       {referees && <p className="break-words text-sm text-ink/70">{referees}</p>}
-      {said && (
+      {said?.url === url && said.text && (
         <p role="status" className="text-sm font-semibold">
-          {said}
+          {said.text}
         </p>
       )}
     </li>

@@ -81,6 +81,16 @@ describe('scorer links in the share tab', () => {
     );
   });
 
+  it('stops saying a link was copied once the match has a new one', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: async () => {} } });
+    const api = new FakeDay(makeBundle());
+    await openShare(api);
+    await tap(t.qr.copyOf('Lượt 1 Sân 1'));
+    api.change({ ...api.bundle, tokens: { ...api.bundle.tokens, rr1: 'other' } });
+    await act(async () => void window.dispatchEvent(new Event('online')));
+    expect(within(scorerLinks()).queryByRole('status')).toBeNull();
+  });
+
   it('points to the match when it cannot copy', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
