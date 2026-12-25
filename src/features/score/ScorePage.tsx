@@ -162,7 +162,13 @@ function Stored({
               <UnsentList plays={left} teams={teams} periods={live?.clock.periods} />
             </div>
           )}
-          <TypedResult match={match} teams={teams} plays={plays} onCheck={() => open(false)} />
+          <TypedResult
+            match={match}
+            teams={teams}
+            plays={plays}
+            deleted={deleted}
+            onCheck={() => open(false)}
+          />
         </Shell>
       );
     }

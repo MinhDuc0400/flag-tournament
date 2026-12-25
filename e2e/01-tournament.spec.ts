@@ -285,5 +285,21 @@ test('a tournament from setup to champion', async ({ browser }) => {
     await expect(rows.nth(1).getByRole('button').locator('> span').first()).toHaveText('2');
   }
 
+  // The whole board: opening it stays in place, and it is still open after a visit to a player.
+  const catches = page.getByRole('region', { name: 'Bắt bóng' });
+  const more = catches.getByRole('button', { name: /^Xem tất cả/ });
+  await more.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const rows = catches.getByRole('listitem');
+  const short = await rows.count();
+  await more.click();
+  await expect(catches.getByRole('button', { name: /^Thu gọn/ })).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect(await rows.count()).toBeGreaterThan(short);
+  const all = await rows.count();
+  await rows.last().getByRole('button').click();
+  await button(page, '‹ Quay lại').click();
+  await expect(rows).toHaveCount(all);
+
   for (const person of [organizer, first, second, viewer]) await person.context.close();
 });

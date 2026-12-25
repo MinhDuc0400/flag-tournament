@@ -467,17 +467,6 @@ test('organizer and public pages', async ({ browser }) => {
     await expect(ready).toBeVisible();
     await expectNoSideScroll(view, `view: ${tab}`);
   }
-  await view.goto(`${base}?tab=players`);
-  await expect(view.getByRole('heading', { name: 'TD ném' })).toBeVisible();
-  const more = view.getByRole('button', { name: /^Xem tất cả/ }).first();
-  if ((await more.count()) > 0) {
-    await more.scrollIntoViewIfNeeded();
-    expect(await view.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    await more.click();
-    await expect(view.getByRole('button', { name: /^Thu gọn/ })).toBeVisible();
-    expect(await view.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    await expectNoSideScroll(view, 'view: players, expanded');
-  }
   await view.goto(`${base}/m/${bundle.matches.find((m) => m.key === 'rr1')!.id}`);
   await heading(view, 'Danh sách play');
   await expectNoSideScroll(view, 'view: match');

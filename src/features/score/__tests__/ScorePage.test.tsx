@@ -319,6 +319,23 @@ describe('a typed result', () => {
     expect(await findButton(s.takeOver)).toBeInTheDocument();
   });
 
+  it('says when checking again finds the tournament deleted', async () => {
+    const server = makeServer({ status: 'scheduled' });
+    typed(server, 14, 6);
+    renderScore(server);
+    await findButton(s.checkAgain);
+    server.deleted = true;
+    await tap(s.checkAgain);
+    expect(await shows(s.goneNew)).toBeInTheDocument();
+    expect(await tile('Cá Mập', 14)).toBeInTheDocument();
+    server.deleted = false;
+    server.status = 'scheduled';
+    server.manual = null;
+    await tap(s.checkAgain);
+    expect(await findButton(s.begin)).toBeInTheDocument();
+    expect(screen.queryByText(s.goneNew)).toBeNull();
+  });
+
   it('is not blank without a network on a phone that did not store the score', async () => {
     const server = makeServer({ status: 'scheduled' });
     server.status = 'final';
