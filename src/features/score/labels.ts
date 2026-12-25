@@ -1,6 +1,7 @@
 /** Names and descriptions as the scorer's screens show them. */
 import type { ScoreTeam } from '@/api/contract';
 import { describePlay } from '@/domain/describe';
+import { playerTitle } from '@/domain/player';
 import type { ID, Play, Side } from '@/domain/types';
 import { t } from '@/i18n/vi';
 
@@ -10,7 +11,7 @@ export const SIDES: Side[] = ['home', 'away'];
 
 export function playerName(teams: Teams, id: ID): string {
   const player = [...teams.home.players, ...teams.away.players].find((p) => p.id === id);
-  return player ? `#${player.jersey} ${player.name}` : t.play.unknown;
+  return player ? playerTitle(player) : t.play.unknown;
 }
 
 /** `periods`: regular periods of the match, to name a move into overtime. */

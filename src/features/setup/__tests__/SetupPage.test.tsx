@@ -68,6 +68,25 @@ describe('setup steps', () => {
     expect(screen.getByLabelText(s.team.nameOf('7'))).toHaveValue('Duy');
   });
 
+  it('adds a player with only a number or only a name', async () => {
+    const api = new FakeOrganizer();
+    show(api, teamPath(api));
+    await screen.findByLabelText(s.team.name);
+    expect(screen.getByRole('button', { name: s.team.add })).toBeDisabled();
+    change(s.team.newJersey, '7');
+    await click(s.team.add);
+    change(s.team.newName, 'Duy');
+    await click(s.team.add);
+    await waitFor(() =>
+      expect(api.bundle.setup.teams[0]?.players).toMatchObject([
+        { jersey: '7', name: '' },
+        { jersey: '', name: 'Duy' },
+      ]),
+    );
+    expect(screen.queryByText(s.issues.playerEmpty)).toBeNull();
+    expect(screen.getByRole('button', { name: s.team.remove('#7') })).toBeInTheDocument();
+  });
+
   it('flags a repeated jersey at its row', async () => {
     const api = new FakeOrganizer(fullSetup());
     show(api, teamPath(api));

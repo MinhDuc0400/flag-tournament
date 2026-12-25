@@ -8,6 +8,7 @@ import {
   scoreByPeriod,
   scoreOf,
 } from '@/domain/play';
+import { playerTitle } from '@/domain/player';
 import { matchStats } from '@/domain/stats';
 import type { LiveState, Stage } from '@/domain/types';
 import { t } from '@/i18n/vi';
@@ -168,9 +169,7 @@ export function Review({ token, stage, teams, live, rows, confirmed, readOnly }:
             <ul>
               {players.map((player) => (
                 <li key={player.id} className="border-t border-ink/15 py-1">
-                  <p className="truncate font-semibold">
-                    #{player.jersey} {player.name}
-                  </p>
+                  <p className="truncate font-semibold">{playerTitle(player)}</p>
                   <p className="text-sm">{player.text}</p>
                 </li>
               ))}

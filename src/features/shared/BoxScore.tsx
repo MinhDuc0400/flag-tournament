@@ -1,6 +1,7 @@
 /** One match in numbers: score by period, what each team did, then each player. */
 import { effectiveClock, recorded, type Bundle, type MatchView } from '@/domain/bundle';
 import { activePlays, other, scoreByPeriod } from '@/domain/play';
+import { playerTitle } from '@/domain/player';
 import { emptyLine, matchStats } from '@/domain/stats';
 import type { ID, Play, Side } from '@/domain/types';
 import { t } from '@/i18n/vi';
@@ -98,9 +99,7 @@ export function BoxScore({ bundle, match }: { bundle: Bundle; match: MatchView }
                   <ul>
                     {list.map((player) => (
                       <li key={player.id} className="border-t border-ink/15 py-1">
-                        <p className="break-words font-semibold">
-                          #{player.jersey} {player.name}
-                        </p>
+                        <p className="break-words font-semibold">{playerTitle(player)}</p>
                         <p className="text-sm">{player.text}</p>
                       </li>
                     ))}

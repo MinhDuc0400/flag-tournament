@@ -1,5 +1,6 @@
 /** How teams, matches and slots are named, from the bundle alone. */
 import { matchLabel, matchScore, type Bundle, type MatchView } from '@/domain/bundle';
+import { playerTitle } from '@/domain/player';
 import type { SlotRef } from '@/domain/schedule';
 import type { ID, Side } from '@/domain/types';
 import { t } from '@/i18n/vi';
@@ -22,7 +23,7 @@ export function teamColor(bundle: Bundle, id: ID | null): string {
 
 export function playerLabel(bundle: Bundle, id: ID): string {
   const player = bundle.setup.teams.flatMap((team) => team.players).find((p) => p.id === id);
-  return player ? `#${player.jersey} ${player.name}` : t.play.unknown;
+  return player ? playerTitle(player) : t.play.unknown;
 }
 
 /** Like the domain's label, but the two semi finals are told apart. */

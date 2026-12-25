@@ -52,8 +52,8 @@ describe('light level', () => {
     expect(await score('Cá Mập', 6)).toBeInTheDocument();
     expect(await shows(s.ask.xp)).toBeInTheDocument();
     expect(button(s.points(1))).toHaveAttribute('aria-pressed', 'true');
-    await tap(s.runTd('7'));
-    await waitFor(() => expect(screen.queryByRole('button', { name: s.runTd('7') })).toBeNull());
+    await tap(s.runTd('#7'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: s.runTd('#7') })).toBeNull());
     expect((await stored())[0]).toMatchObject({ type: 'td', passer: 'none' });
 
     await tap(s.points(2));
@@ -303,7 +303,7 @@ describe('more', () => {
     expect((await recorded(1))[0]).toEqual({ type: 'qb', side: 'home', period: 1, r: 'h12' });
     await tap(t.score.actions.td);
     await tap('#88 Minh');
-    expect(await findButton(s.runTd('12'))).toBeInTheDocument();
+    expect(await findButton(s.runTd('#12'))).toBeInTheDocument();
   });
 
   it('counts timeouts down and greys them out', async () => {

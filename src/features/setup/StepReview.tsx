@@ -1,6 +1,7 @@
 /** Everything still missing, then the schedule. */
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { playerTitle } from '@/domain/player';
 import { scheduleOutdated } from '@/domain/schedule';
 import type { SetupIssue } from '@/domain/setup';
 import { levelOf } from '@/domain/statLevels';
@@ -60,7 +61,7 @@ export function StepReview({
     const player = setup.teams[i]?.players.find((p) => p.id === issue.playerId);
     const where = [
       i < 0 ? t.setup.steps[issue.step] : teamLabel(setup, i, t.setup.teamN),
-      ...(player ? [`#${player.jersey} ${player.name}`] : []),
+      ...(player ? [playerTitle(player)].filter(Boolean) : []),
     ].join(' · ');
     return `${where}: ${t.setup.issues[issue.code]}`;
   };

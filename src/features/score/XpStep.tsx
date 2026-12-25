@@ -11,8 +11,8 @@ import { QuestionHeader } from './WhoStep';
 export interface XpStepProps {
   side: Side;
   team: ScoreTeam;
-  /** Set when the TD can still be made a run; `jersey` is the passer's, null if not known. */
-  passer: { jersey: string | null } | null;
+  /** Set when the TD can still be made a run; `tag` names the passer, null if not known. */
+  passer: { tag: string | null } | null;
   onRunTd: () => void;
   onXp: (points: 0 | 1 | 2, r: Who) => void;
 }
@@ -31,7 +31,7 @@ export function XpStep({ side, team, passer, onRunTd, onXp }: XpStepProps) {
         </div>
         {passer && (
           <Button className="w-[132px] shrink-0 !px-2 !text-sm leading-tight" onClick={onRunTd}>
-            {passer.jersey === null ? t.score.runTdUnknown : t.score.runTd(passer.jersey)}
+            {passer.tag === null ? t.score.runTdUnknown : t.score.runTd(passer.tag)}
           </Button>
         )}
       </div>

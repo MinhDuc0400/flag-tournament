@@ -111,7 +111,7 @@ Trình tự trên điện thoại, mỗi bước một màn, thoát ra vào lạ
 
 1. **Tên giải và ngày.**
 2. **Đội:** đúng 4 đội. Thêm thành viên từng người, hoặc dán cả danh sách, mỗi dòng "số áo tên" (ví dụ `7 Duy`), hoặc
-   chọn lại từ danh sách cầu thủ cũ. Số áo bắt buộc và không trùng trong một đội, vì màn ghi trận dùng số áo. Mỗi đội từ
+   chọn lại từ danh sách cầu thủ cũ. Mỗi người cần số áo hoặc tên, không bắt buộc cả hai (sửa 2026-12-25); số áo không trùng trong một đội. Mỗi đội từ
    5 đến 15 người. **[Tự quyết]**
 3. **Thể thức:** **[Đề xuất, cả ba]**
    - Vòng tròn: 6 trận.

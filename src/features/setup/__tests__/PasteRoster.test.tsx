@@ -14,12 +14,12 @@ const paste = (text: string, room = 30) => {
 
 describe('PasteRoster', () => {
   it('adds the good lines and keeps the bad ones in the box', () => {
-    const { onAdd, box } = paste('7 Duy\nkhông rõ\n12. Khoa\n???');
+    const { onAdd, box } = paste('7 Duy\n8 9\n12. Khoa\n???');
     expect(onAdd).toHaveBeenCalledWith([
       { jersey: '7', name: 'Duy' },
       { jersey: '12', name: 'Khoa' },
     ]);
-    expect(box).toHaveValue('không rõ\n???');
+    expect(box).toHaveValue('8 9\n???');
     expect(screen.getByText(t.setup.paste.bad(2))).toBeInTheDocument();
   });
 
@@ -27,6 +27,11 @@ describe('PasteRoster', () => {
     const { box } = paste('7 Duy\n');
     expect(box).toHaveValue('');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('puts a name alone back as typed when it does not fit', () => {
+    const { box } = paste('1 An\nBa', 1);
+    expect(box).toHaveValue('Ba');
   });
 
   it('keeps the lines that no longer fit', () => {

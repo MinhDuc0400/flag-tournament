@@ -1,6 +1,7 @@
 /** Form for one play: an existing one, or a missed one to insert. */
 import { useEffect, useState, type FormEvent, type SelectHTMLAttributes } from 'react';
 import { pendingXp } from '@/domain/play';
+import { playerTitle } from '@/domain/player';
 import type { LiveState, Play, StatFlags } from '@/domain/types';
 import { t } from '@/i18n/vi';
 import { Button } from '@/ui/Button';
@@ -130,7 +131,7 @@ export function PlayEditor(props: PlayEditorProps) {
           {extra && <option value={extra.value}>{extra.label}</option>}
           {teams[side].players.map((player) => (
             <option key={player.id} value={player.id}>
-              #{player.jersey} {player.name}
+              {playerTitle(player)}
             </option>
           ))}
         </Select>

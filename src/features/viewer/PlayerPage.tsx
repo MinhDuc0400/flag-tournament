@@ -2,6 +2,7 @@
 import { Link, useParams } from 'react-router-dom';
 import type { Bundle } from '@/api/contract';
 import { playerRecord, type PlayerRecord } from '@/domain/bundle';
+import { playerTitle } from '@/domain/player';
 import { mvpScore, points, tds } from '@/domain/stats';
 import type { ID } from '@/domain/types';
 import { matchName, shownScore, sideName, teamColor, teamName } from '@/features/shared/labels';
@@ -73,9 +74,7 @@ function Player({ bundle, id }: { bundle: Bundle; id: ID }) {
   return (
     <>
       <header>
-        <h1 className="break-words font-display text-3xl font-bold">
-          #{player.jersey} {player.name}
-        </h1>
+        <h1 className="break-words font-display text-3xl font-bold">{playerTitle(player)}</h1>
         <p className="break-words font-semibold" style={{ color: teamColor(bundle, record.teamId) }}>
           {teamName(bundle, record.teamId)}
           {player.isQb && ` · ${t.view.qb}`}

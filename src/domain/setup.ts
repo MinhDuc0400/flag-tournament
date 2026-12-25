@@ -83,8 +83,8 @@ export const SETUP_ISSUE_CODES = [
   'colorDuplicate',
   'rosterTooSmall',
   'rosterTooLarge',
-  'playerNameEmpty',
-  'jerseyEmpty',
+  'playerEmpty',
+  'playerNameDuplicate',
   'jerseyInvalid',
   'jerseyDuplicate',
   'qbMultiple',
@@ -139,11 +139,18 @@ function teamIssues(teams: SetupTeam[]): SetupIssue[] {
     if (team.players.length > MAX_PLAYERS) add('rosterTooLarge', team.id);
 
     const jerseys = new Set<string>();
+    // Only the name tells players without a number apart.
+    const bareNames = new Set<string>();
     for (const p of team.players) {
-      if (!p.name.trim()) add('playerNameEmpty', team.id, p.id);
       const jersey = p.jersey.trim();
-      if (!jersey) add('jerseyEmpty', team.id, p.id);
-      else if (!/^\d{1,3}$/.test(jersey)) add('jerseyInvalid', team.id, p.id);
+      if (!jersey) {
+        const bare = fold(p.name);
+        if (!bare) add('playerEmpty', team.id, p.id);
+        else if (bareNames.has(bare)) add('playerNameDuplicate', team.id, p.id);
+        bareNames.add(bare);
+        continue;
+      }
+      if (!/^\d{1,3}$/.test(jersey)) add('jerseyInvalid', team.id, p.id);
       else if (jerseys.has(jersey)) add('jerseyDuplicate', team.id, p.id);
       jerseys.add(jersey);
     }
@@ -172,8 +179,11 @@ export function validateSetup(s: Setup): SetupIssue[] {
 
 type RosterLine = { jersey: string; name: string };
 
-/** "7 Duy", "12. Khoa", "#3 - Long" or "Nam 5". */
+/** "7 Duy", "12. Khoa", "#3 - Long" or "Nam 5"; also a number or a name alone. */
 function parseRosterLine(line: string): RosterLine | null {
+  const numberOnly = /^#?\s*(\d{1,3})$/.exec(line);
+  if (numberOnly?.[1]) return { jersey: numberOnly[1], name: '' };
+  if (/\p{L}/u.test(line) && !/[\d#]/.test(line)) return { jersey: '', name: line.replace(/\s+/g, ' ') };
   const numberFirst = /^#?\s*(\d{1,3})(?:\s*[.:,)\-–]\s*|\s+)(.+)$/.exec(line);
   const nameFirst = /^([^\d#].*?)(?:\s*[.:,\-–]\s*|\s+)#?\s*(\d{1,3})$/.exec(line);
   const jersey = numberFirst?.[1] ?? nameFirst?.[2];

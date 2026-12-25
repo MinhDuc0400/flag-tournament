@@ -1,4 +1,4 @@
-/** Choose someone who has played before; the jersey number is asked right away. */
+/** Choose someone who has played before; the jersey number is offered right away. */
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { PeopleList } from '@/api/contract';
 import { t } from '@/i18n/vi';
@@ -48,7 +48,7 @@ export function PickPeople({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (chosen && jersey) onPick({ personId: chosen.id, name: chosen.name, jersey });
+    if (chosen && !repeated) onPick({ personId: chosen.id, name: chosen.name, jersey });
   };
 
   return (
@@ -71,7 +71,7 @@ export function PickPeople({
             <Button size="lg" onClick={() => setChosen(null)}>
               {t.setup.back}
             </Button>
-            <Button size="lg" type="submit" variant="primary" disabled={!jersey || repeated}>
+            <Button size="lg" type="submit" variant="primary" disabled={repeated}>
               {t.setup.team.addPicked}
             </Button>
           </div>

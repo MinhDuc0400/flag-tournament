@@ -6,6 +6,7 @@ import { teamColor, teamName } from '@/features/shared/labels';
 import { Leaderboards } from '@/features/shared/Leaderboards';
 import { MatchCard } from '@/features/shared/MatchCard';
 import { StandingsTable } from '@/features/shared/StandingsTable';
+import { byJersey } from '@/domain/player';
 import { t } from '@/i18n/vi';
 import { Segmented } from '@/ui/Segmented';
 import { useViewerBundle } from './ViewerLayout';
@@ -52,23 +53,21 @@ function Rosters({ bundle, open }: { bundle: Bundle; open: Opens }) {
         {teamName(bundle, team.id)}
       </h2>
       <ul>
-        {[...team.players]
-          .sort((a, b) => Number(a.jersey) - Number(b.jersey))
-          .map((player) => (
-            <li key={player.id} className="border-t border-ink/15">
-              <button
-                type="button"
-                onClick={() => open.player(player.id)}
-                className="flex min-h-[46px] w-full items-center gap-2 text-left"
-              >
-                <span className="w-9 shrink-0 font-display text-xl font-bold">{player.jersey}</span>
-                <span className="min-w-0 flex-1 break-words font-semibold">{player.name}</span>
-                {player.isQb && (
-                  <span className="shrink-0 rounded bg-soft px-2 text-sm font-bold">{t.view.qb}</span>
-                )}
-              </button>
-            </li>
-          ))}
+        {[...team.players].sort(byJersey).map((player) => (
+          <li key={player.id} className="border-t border-ink/15">
+            <button
+              type="button"
+              onClick={() => open.player(player.id)}
+              className="flex min-h-[46px] w-full items-center gap-2 text-left"
+            >
+              <span className="w-9 shrink-0 font-display text-xl font-bold">{player.jersey}</span>
+              <span className="min-w-0 flex-1 break-words font-semibold">{player.name}</span>
+              {player.isQb && (
+                <span className="shrink-0 rounded bg-soft px-2 text-sm font-bold">{t.view.qb}</span>
+              )}
+            </button>
+          </li>
+        ))}
       </ul>
     </section>
   ));

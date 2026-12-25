@@ -159,13 +159,34 @@ describe('validateSetup', () => {
     const at = { step: 'teams', teamId: 't1', playerId: 't1p2' };
     const second = (change: (p: SetupPlayer) => void) =>
       validateSetup(edit((s) => change(s.teams[0]!.players[1]!)));
-    expect(second((p) => (p.name = ' '))).toEqual([{ ...at, code: 'playerNameEmpty' }]);
-    expect(second((p) => (p.jersey = ' '))).toEqual([{ ...at, code: 'jerseyEmpty' }]);
+    expect(second((p) => (p.name = p.jersey = ' '))).toEqual([{ ...at, code: 'playerEmpty' }]);
     for (const jersey of ['1234', 'A1', '-2', '1.5']) {
       expect(second((p) => (p.jersey = jersey))).toEqual([{ ...at, code: 'jerseyInvalid' }]);
     }
     expect(second((p) => (p.jersey = '1'))).toEqual([{ ...at, code: 'jerseyDuplicate' }]);
     expect(second((p) => (p.jersey = '007'))).toEqual([]);
+  });
+
+  it('takes a number or a name alone', () => {
+    const roster = (change: (players: SetupPlayer[]) => void) =>
+      validateSetup(edit((s) => change(s.teams[0]!.players)));
+    expect(roster((all) => all.forEach((p) => (p.name = '')))).toEqual([]);
+    expect(roster((all) => all.forEach((p) => (p.jersey = '')))).toEqual([]);
+  });
+
+  it('needs a number to tell two players with one name apart', () => {
+    const twins = (second: string) =>
+      validateSetup(
+        edit((s) => {
+          const [a, b] = s.teams[0]!.players;
+          Object.assign(a!, { name: 'Duy', jersey: '' });
+          Object.assign(b!, { name: ' duy ', jersey: second });
+        }),
+      );
+    expect(twins('')).toEqual([
+      { step: 'teams', teamId: 't1', playerId: 't1p2', code: 'playerNameDuplicate' },
+    ]);
+    expect(twins('2')).toEqual([]);
   });
 
   it('allows one QB per team', () => {
@@ -192,11 +213,9 @@ describe('parseRoster', () => {
         { jersey: '21', name: 'Bảo' },
         { jersey: '88', name: 'Lê Minh' },
         { jersey: '5', name: 'Nam' },
+        { jersey: '', name: 'Phúc' },
       ],
-      bad: [
-        { line: 9, text: 'Phúc' },
-        { line: 10, text: '1234 Tín' },
-      ],
+      bad: [{ line: 10, text: '1234 Tín' }],
     });
   });
 
@@ -211,8 +230,14 @@ describe('parseRoster', () => {
     });
   });
 
-  it('rejects lines with a number but no name', () => {
-    expect(parseRoster('7\n8 9\nTín 1234').bad.map((b) => b.line)).toEqual([1, 2, 3]);
+  it('reads a number or a name alone, and rejects what is neither', () => {
+    const { players, bad } = parseRoster('7\n#12\nLê  Minh\n8 9\nTín 1234\n???');
+    expect(players).toEqual([
+      { jersey: '7', name: '' },
+      { jersey: '12', name: '' },
+      { jersey: '', name: 'Lê Minh' },
+    ]);
+    expect(bad.map((b) => b.line)).toEqual([4, 5, 6]);
   });
 });
 

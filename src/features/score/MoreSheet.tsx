@@ -2,6 +2,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { isOvertime } from '@/domain/clock';
 import { currentPeriod, timeoutsLeft } from '@/domain/play';
+import { playerTag } from '@/domain/player';
 import type { ClockConfig, Play, Side, Who } from '@/domain/types';
 import { t } from '@/i18n/vi';
 import { Button } from '@/ui/Button';
@@ -56,7 +57,10 @@ function Items({ teams, plays, clock, qb, onChoose }: Omit<MoreSheetProps, 'onCl
   const guard = useTapGuard('more', grid);
   const period = currentPeriod(plays);
   const choose = (choice: MoreChoice) => guard(() => onChoose(choice));
-  const jersey = (side: Side) => teams[side].players.find((p) => p.id === qb[side])?.jersey;
+  const qbTag = (side: Side) => {
+    const player = teams[side].players.find((p) => p.id === qb[side]);
+    return player ? playerTag(player) : t.score.unknownPlayer;
+  };
   return (
     <div ref={grid} className="grid grid-cols-2 gap-1.5">
       {SIDES.map((side) => (
@@ -80,7 +84,7 @@ function Items({ teams, plays, clock, qb, onChoose }: Omit<MoreSheetProps, 'onCl
           key={`qb-${side}`}
           team={teams[side]}
           label={`${t.score.changeQb} ${teams[side].name}`}
-          note={jersey(side) === undefined ? t.score.unknownPlayer : `#${jersey(side)}`}
+          note={qbTag(side)}
           onClick={choose({ kind: 'qb', side })}
         />
       ))}

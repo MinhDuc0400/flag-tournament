@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { ScoreContext } from '@/api/contract';
 import { newPeriod } from '@/domain/clock';
+import { playerTitle } from '@/domain/player';
 import { isPointsOnly, LEVEL_ORDER, LEVELS, levelOf } from '@/domain/statLevels';
 import type { ClockConfig, Side, StatLevel } from '@/domain/types';
 import { t } from '@/i18n/vi';
@@ -153,7 +154,7 @@ export function PreMatch({ token, ctx }: { token: string; ctx: ScoreContext }) {
                 <option value="">{t.score.unknownPlayer}</option>
                 {teams[side].players.map((p) => (
                   <option key={p.id} value={p.id}>
-                    #{p.jersey} {shortName(p.name, QB_NAME_MAX)}
+                    {playerTitle({ jersey: p.jersey, name: shortName(p.name, QB_NAME_MAX) })}
                   </option>
                 ))}
               </select>

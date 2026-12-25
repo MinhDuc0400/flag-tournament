@@ -1,4 +1,4 @@
-/** Paste a whole list, one "jersey name" per line; lines not understood stay in the box. */
+/** Paste a whole list, one "jersey name" per line (or either alone); lines not understood stay in the box. */
 import { useId, useState } from 'react';
 import { parseRoster } from '@/domain/setup';
 import { t } from '@/i18n/vi';
@@ -21,7 +21,7 @@ export function PasteRoster({
     const fit = players.slice(0, Math.max(room, 0));
     const over = players.slice(fit.length);
     if (fit.length > 0) onAdd(fit);
-    setText([...over.map((p) => `${p.jersey} ${p.name}`), ...bad.map((line) => line.text)].join('\n'));
+    setText([...over.map((p) => `${p.jersey} ${p.name}`.trim()), ...bad.map((line) => line.text)].join('\n'));
     setLeft({ bad: bad.length, over: over.length });
   };
 

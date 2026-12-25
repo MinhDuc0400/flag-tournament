@@ -164,6 +164,18 @@ describe('PlayerGrid', () => {
     expect(screen.getByRole('button')).toHaveAccessibleName('#1 Nguyễn Hoàng Anh');
   });
 
+  it('names players who have only a number or only a name, numbers first', () => {
+    const some = [
+      { id: 'a', name: 'Nam', jersey: '' },
+      { id: 'b', name: 'Duy', jersey: '' },
+      { id: 'c', name: '', jersey: '12' },
+    ];
+    render(<PlayerGrid players={some} side="home" color="#000" question="q" onPick={() => {}} />);
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(['#12', 'Duy', 'Nam']);
+    expect(screen.getByText('Duy')).toBeInTheDocument();
+  });
+
   it('ignores a tap in the first 300 ms', () => {
     const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
     const onPick = vi.fn();

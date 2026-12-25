@@ -12,9 +12,11 @@ import {
   possession,
   scoreOf,
 } from '@/domain/play';
+import { playerTag } from '@/domain/player';
 import { isPointsOnly } from '@/domain/statLevels';
 import type { ID, LiveState, Play, Side } from '@/domain/types';
 import { t } from '@/i18n/vi';
+import { shortName } from '@/lib/shortName';
 import { primeBeep } from '@/lib/beep';
 import { keepAwake } from '@/lib/wakeLock';
 import type { LocalPlay, Orphan } from '@/score/db';
@@ -196,6 +198,7 @@ export function LiveMatch({ token, teams, live, rows, orphans }: LiveMatchProps)
   } else if (xpSide && xpRow) {
     const data = xpRow.data;
     const passer = data.type === 'td' && data.passer !== 'none' ? data.passer : undefined;
+    const thrower = teams[xpSide].players.find((p) => p.id === passer);
     body = (
       <XpStep
         key={xpRow.id}
@@ -204,7 +207,7 @@ export function LiveMatch({ token, teams, live, rows, orphans }: LiveMatchProps)
         passer={
           passer === undefined
             ? null
-            : { jersey: teams[xpSide].players.find((p) => p.id === passer)?.jersey ?? null }
+            : { tag: thrower ? playerTag({ ...thrower, name: shortName(thrower.name, 14) }) : null }
         }
         onRunTd={guard(() => void save(() => editPlay(token, xpRow.id, asRunTd(data)), basis))}
         onXp={(value, r) => guard(() => add(xpPlay(xpSide, period, value, r)))()}

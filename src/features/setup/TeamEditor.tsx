@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import type { PeopleList } from '@/api/contract';
 import { usedPlayers } from '@/domain/bundle';
+import { playerTag, playerTitle } from '@/domain/player';
 import { MAX_PLAYERS, TEAM_COLORS, type SetupPlayer, type SetupTeam } from '@/domain/setup';
 import { t } from '@/i18n/vi';
 import { Button } from '@/ui/Button';
@@ -55,7 +56,7 @@ export function TeamEditor({
 
   const addOne = (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || full) return;
+    if (!(name.trim() || jersey) || full) return;
     add([{ jersey, name: name.trim() }]);
     setJersey('');
     setName('');
@@ -110,16 +111,19 @@ export function TeamEditor({
       <section className="flex flex-col gap-2">
         <h3 className="font-display text-xl font-bold">{t.setup.team.roster(team.players.length)}</h3>
         {team.players.some((p) => used.has(p.id)) && <p className="text-sm">{t.setup.team.usedHint}</p>}
+        <p className="text-sm">{t.setup.team.eitherHint}</p>
         <ul className="flex flex-col gap-1.5">
           {team.players.map((p) => {
             const problems = teamIssues.filter((issue) => issue.playerId === p.id);
-            const badJersey = problems.some((issue) => issue.code.startsWith('jersey'));
-            const badName = problems.some((issue) => issue.code === 'playerNameEmpty');
+            const badJersey = problems.some(
+              (issue) => issue.code.startsWith('jersey') || issue.code === 'playerEmpty',
+            );
+            const badName = problems.some((issue) => issue.code.startsWith('player'));
             return (
               <li key={p.id} className="flex flex-col gap-0.5">
                 <div className="grid grid-cols-[3.75rem_minmax(0,1fr)_46px] gap-1.5">
                   <input
-                    aria-label={`${t.setup.team.jerseyOf} ${p.name}`}
+                    aria-label={`${t.setup.team.jerseyOf} ${p.name}`.trim()}
                     aria-invalid={badJersey || undefined}
                     inputMode="numeric"
                     value={p.jersey}
@@ -136,7 +140,7 @@ export function TeamEditor({
                     className={inputClass}
                   />
                   <Button
-                    aria-label={t.setup.team.remove(p.name)}
+                    aria-label={t.setup.team.remove(p.name.trim() || playerTag(p))}
                     disabled={used.has(p.id)}
                     onClick={() => setRemoving(p)}
                   >
@@ -174,7 +178,7 @@ export function TeamEditor({
               onChange={(e) => setName(e.target.value)}
               className={inputClass}
             />
-            <Button type="submit" variant="dark" disabled={!name.trim()}>
+            <Button type="submit" variant="dark" disabled={!name.trim() && !jersey}>
               {t.setup.team.add}
             </Button>
           </form>
@@ -206,7 +210,7 @@ export function TeamEditor({
           <option value="">{t.setup.team.noQb}</option>
           {team.players.map((p) => (
             <option key={p.id} value={p.id}>
-              #{p.jersey} {p.name}
+              {playerTitle(p)}
             </option>
           ))}
         </select>
@@ -216,7 +220,7 @@ export function TeamEditor({
         <PickPeople
           people={people}
           taken={setup.teams.flatMap((x) => x.players.flatMap((p) => (p.personId ? [p.personId] : [])))}
-          jerseys={team.players.map((p) => p.jersey)}
+          jerseys={team.players.map((p) => p.jersey).filter(Boolean)}
           onPick={(person) => {
             add([person]);
             setPicking(false);
@@ -227,7 +231,7 @@ export function TeamEditor({
       {removing && (
         <ConfirmSheet
           title={t.setup.team.removeTitle}
-          question={`${t.setup.team.remove(`#${removing.jersey} ${removing.name}`)}?`}
+          question={`${t.setup.team.remove(playerTitle(removing))}?`}
           danger={t.setup.team.removeTitle}
           onConfirm={() => {
             change((x) => ({ ...x, players: x.players.filter((p) => p.id !== removing.id) }));

@@ -60,6 +60,6 @@ Never run `pnpm build` and `pnpm test:e2e` at the same time: both write `dist/`.
   safety, timeout). Code, comments and commits are English.
 - Every screen works at 360 x 640 with no horizontal scroll. Buttons used while recording are at least 46 px.
 - The scoring screen is always light.
-- Exactly 4 teams, 5 to 15 players each, jersey number required and unique within a team.
+- Exactly 4 teams, 5 to 15 players each, each with a jersey number (unique within the team), a name or both.
 - The view-only page never contains emails, scorer links or shared player ids.
 - Own app and database; no connection to Flagbook data.
