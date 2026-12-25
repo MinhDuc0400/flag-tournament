@@ -199,8 +199,9 @@ export async function serverCopy(
 }
 
 /**
- * Hands over after a refused claim. A closed match then shows the server's result; so does one that was
- * closed before and is now another device's, or a typed result since cleared would stay on screen.
+ * Hands over after a refused claim. A closed match then shows the server's result. A device that was not
+ * writing already takes the server's copy too: a typed result since cleared would otherwise stay on screen
+ * once another device holds the match.
  */
 export async function settleLoss(
   match: LocalMatch,
@@ -208,7 +209,7 @@ export async function settleLoss(
   mode: 'taken' | 'closed',
 ): Promise<void> {
   const stored = await surrender(match, snap, mode, { move: mode === 'taken' });
-  if (snap && (mode === 'closed' || match.mode === 'closed')) await adopt(stored, snap);
+  if (snap && (mode === 'closed' || match.mode !== 'write')) await adopt(stored, snap);
 }
 
 const LEASE_MS = 5000;

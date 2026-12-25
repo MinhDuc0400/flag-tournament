@@ -302,6 +302,23 @@ describe('a typed result', () => {
     expect(screen.queryByText(s.typedTitle)).toBeNull();
   });
 
+  it('still offers it when the first look after that did not get through', async () => {
+    const server = makeServer({ plays: [pull] });
+    typed(server, 14, 6);
+    renderScore(server);
+    await findButton(s.checkAgain);
+    server.status = 'review';
+    server.manual = null;
+    server.writer = 'someone-else';
+    // The claim is refused, and the read that follows it is lost.
+    server.peekOffline = true;
+    await tap(s.checkAgain);
+    await waitFor(async () => expect((await readMatch('tok'))!.match.mode).toBe('taken'));
+    server.peekOffline = false;
+    await tap(s.checkAgain);
+    expect(await findButton(s.takeOver)).toBeInTheDocument();
+  });
+
   it('is not blank without a network on a phone that did not store the score', async () => {
     const server = makeServer({ status: 'scheduled' });
     server.status = 'final';
