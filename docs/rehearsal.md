@@ -48,6 +48,9 @@ Ghi lại: iPhone ______ (iOS ___), Android ______ (Android ___).
       không?
 - [ ] Nhấn giữ một nút trên cả hai máy. Mong đợi: nút đổi màu ngay khi chạm. Ngay sau khi đổi màn,
       các nút mờ đi một thoáng rồi mới bấm được; ghi lại nếu thấy chậm hoặc khó chịu.
+- [ ] Đang ở câu hỏi cầu thủ, xoay ngang điện thoại (tắt khóa xoay), rồi xoay dọc lại, trên cả hai máy. Mong đợi: màn
+      nhắc xoay dọc phủ kín, xoay lại thì về đúng câu hỏi đang dở. Khi điện thoại dọc, mở **Chỉnh điểm** và gõ lý do: bàn
+      phím mở không làm hiện màn nhắc.
 
 ## D. Mất mạng (làm trên **cả iPhone và Android**)
 
