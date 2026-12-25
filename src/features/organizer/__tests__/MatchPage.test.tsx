@@ -166,7 +166,6 @@ describe('typed result while the score moves', () => {
     await scoreAgain(api, { status: 'final' });
     await tap(t.manual.save);
     expect(screen.getByRole('dialog')).toHaveTextContent(t.manual.numbers('12–0', '20–0'));
-    expect(screen.getByRole('dialog')).toHaveTextContent(t.manual.result('Cá Mập', 20, 0, 'Sao Đỏ'));
     expect(api.manuals).toEqual([]);
     await tap(t.score.confirm);
     expect(api.manuals).toEqual([{ home: 20, away: 0 }]);
@@ -184,6 +183,13 @@ describe('typed result while the score moves', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(t.manual.needBoth);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.manuals).toEqual([]);
+  });
+
+  it('names the teams when typing over a score too', async () => {
+    show(new FakeDay(scoring()), '/m/rr1');
+    await change(t.manual.of('Cá Mập'), '20');
+    await tap(t.manual.save);
+    expect(screen.getByRole('dialog')).toHaveTextContent(t.manual.result('Cá Mập', 20, 0, 'Sao Đỏ'));
   });
 
   it.each([['is final', 'final' as const]])('asks when the match %s', async (_, status) => {
