@@ -153,19 +153,30 @@ describe('typed result while the score moves', () => {
     await scoreAgain(api, { status: 'final' });
     await tap(t.manual.save);
     expect(screen.getByRole('dialog')).toHaveTextContent(t.manual.numbers('12–0', '20–0'));
+    expect(screen.getByRole('dialog')).toHaveTextContent(t.manual.result('Cá Mập', 20, 0, 'Sao Đỏ'));
     expect(api.manuals).toEqual([]);
     await tap(t.score.confirm);
     expect(api.manuals).toEqual([{ home: 20, away: 0 }]);
   });
 
-  it.each([
-    ['is final', 'final' as const],
-    ['has a score that moved', 'scheduled' as const],
-  ])('asks when the match %s', async (_, status) => {
+  it('keeps what was typed when the match goes live', async () => {
+    const api = new FakeDay(makeBundle());
+    show(api, '/m/rr1');
+    await change(t.manual.of('Cá Mập'), '14');
+    api.change(withMatch(api.bundle, 'rr1', { status: 'live', live, plays: rows(td) }));
+    await poll();
+    expect(home()).toHaveValue('14');
+    expect(screen.getByLabelText(t.manual.of('Sao Đỏ'))).toHaveValue('');
+    await tap(t.manual.save);
+    expect(screen.getByRole('alert')).toHaveTextContent(t.manual.needBoth);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.manuals).toEqual([]);
+  });
+
+  it.each([['is final', 'final' as const]])('asks when the match %s', async (_, status) => {
     const api = new FakeDay(withMatch(makeBundle(), 'rr1', { status, plays: rows(td) }));
     show(api, '/m/rr1');
     await change(t.manual.of('Cá Mập'), '20');
-    if (status === 'scheduled') await scoreAgain(api);
     await tap(t.manual.save);
     expect(screen.getByRole('dialog')).toHaveTextContent(t.manual.saveAsk);
     expect(api.manuals).toEqual([]);
@@ -173,13 +184,48 @@ describe('typed result while the score moves', () => {
 });
 
 describe('typed result', () => {
-  it('saves straight away for a match nobody is scoring', async () => {
+  it('starts empty before the match and refuses a missing score', async () => {
+    const api = new FakeDay(makeBundle());
+    show(api, '/m/rr1');
+    expect(await screen.findByLabelText(t.manual.of('Cá Mập'))).toHaveValue('');
+    expect(screen.getByLabelText(t.manual.of('Sao Đỏ'))).toHaveValue('');
+    const refused = async () => {
+      await tap(t.manual.save);
+      expect(screen.getByRole('alert')).toHaveTextContent(t.manual.needBoth);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(api.manuals).toEqual([]);
+    };
+    await refused();
+    await change(t.manual.of('Cá Mập'), '14');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await refused();
+    await change(t.manual.of('Sao Đỏ'), '201');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await refused();
+  });
+
+  it('asks with the teams and numbers, then saves', async () => {
     const api = new FakeDay(makeBundle());
     show(api, '/m/rr1');
     await change(t.manual.of('Cá Mập'), '14');
+    await change(t.manual.of('Sao Đỏ'), '6');
     await tap(t.manual.save);
-    expect(api.manuals).toEqual([{ home: 14, away: 0 }]);
+    expect(screen.getByRole('dialog')).toHaveTextContent(t.manual.result('Cá Mập', 14, 6, 'Sao Đỏ'));
+    expect(screen.getByRole('dialog')).toHaveTextContent(t.manual.saveAsk);
+    expect(api.manuals).toEqual([]);
+    await tap(t.score.confirm);
+    expect(api.manuals).toEqual([{ home: 14, away: 6 }]);
     expect(screen.getByText(t.box.manual)).toBeInTheDocument();
+  });
+
+  it('does not save the old number for a field that was cleared', async () => {
+    const api = new FakeDay(withMatch(makeBundle(), 'rr1', { status: 'final', live, plays: rows(td) }));
+    show(api, '/m/rr1');
+    expect(await screen.findByLabelText(t.manual.of('Cá Mập'))).toHaveValue('6');
+    await change(t.manual.of('Cá Mập'), '');
+    await tap(t.manual.save);
+    expect(screen.getByRole('alert')).toHaveTextContent(t.manual.needBoth);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it.each([
@@ -188,6 +234,8 @@ describe('typed result', () => {
   ])('asks first when the match is %s', async (_, over, held) => {
     const api = new FakeDay({ ...withMatch(makeBundle(), 'rr1', over), held });
     show(api, '/m/rr1');
+    await change(t.manual.of('Cá Mập'), '14');
+    await change(t.manual.of('Sao Đỏ'), '6');
     await tap(t.manual.save);
     expect(screen.getByRole('dialog')).toHaveTextContent(t.manual.busyAsk);
     expect(api.manuals).toEqual([]);
@@ -198,6 +246,8 @@ describe('typed result', () => {
   it('refuses a level knockout result', async () => {
     const api = new FakeDay(withMatch(makeBundle(), 'final', { homeId: 't1', awayId: 't2' }));
     show(api, '/m/final');
+    await change(t.manual.of('Cá Mập'), '0');
+    await change(t.manual.of('Sao Đỏ'), '0');
     await tap(t.manual.save);
     expect(screen.getByRole('alert')).toHaveTextContent(t.manual.tie);
     expect(api.manuals).toEqual([]);

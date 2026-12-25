@@ -393,6 +393,8 @@ export const t = {
     numbers: (now: string, next: string) => `Đang là ${now}, sẽ thành ${next}.`,
     saveAsk: 'Lưu kết quả này?',
     busyAsk: 'Trận đang có người ghi. Nhập tay thì máy ghi không gửi thêm được. Lưu kết quả này?',
+    result: (home: string, h: number, a: number, away: string) => `${home} ${h} – ${a} ${away}.`,
+    needBoth: 'Nhập điểm của cả hai đội, từ 0 đến 200.',
     tie: 'Trận loại trực tiếp không được hòa.',
     noTeams: 'Chưa biết đủ hai đội nên chưa nhập được.',
     clear: 'Bỏ kết quả nhập tay',

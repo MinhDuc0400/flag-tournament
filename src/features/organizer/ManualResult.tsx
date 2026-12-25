@@ -1,17 +1,24 @@
 /** A score typed by the organizer, for a match the app did not (or could not) record. */
 import { useState } from 'react';
-import { matchScore, type MatchView } from '@/domain/bundle';
+import type { MatchView } from '@/domain/bundle';
 import { activePlays } from '@/domain/play';
 import type { Side } from '@/domain/types';
 import { t } from '@/i18n/vi';
-import { SIDES } from '@/features/shared/labels';
+import { shownScore, SIDES } from '@/features/shared/labels';
 import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { ErrorBanner } from '@/ui/ErrorBanner';
-import { NumberField } from '@/ui/NumberField';
+import { Field } from '@/ui/Field';
 
 type Score = Record<Side, number>;
 const shown = (s: Score) => `${s.home}–${s.away}`;
+const BLANK: Record<Side, string> = { home: '', away: '' };
+
+/** Null unless the text is a whole number from 0 to 200. */
+function points(text: string): number | null {
+  const digits = text.trim();
+  return /^\d{1,3}$/.test(digits) && Number(digits) <= 200 ? Number(digits) : null;
+}
 
 export function ManualResult({
   match,
@@ -29,51 +36,51 @@ export function ManualResult({
   onSave: (home: number, away: number) => void;
   onClear: () => void;
 }) {
-  const current = matchScore(match);
-  // The fields follow the score until the organizer edits one; `from` is what it was then.
-  const [typed, setTyped] = useState<{ score: Score; from: Score } | null>(null);
-  const score = typed?.score ?? current;
-  const touch = () => setTyped((was) => was ?? { score: current, from: current });
-  const set = (side: Side, n: number) =>
-    setTyped((was) => ({ from: was?.from ?? current, score: { ...(was?.score ?? current), [side]: n } }));
+  const current = shownScore(match);
+  // The fields follow the score until the organizer edits one; from then on both are theirs.
+  const [typed, setTyped] = useState<Record<Side, string> | null>(null);
+  const fields = typed ?? (current ? { home: String(current.home), away: String(current.away) } : BLANK);
   const [asking, setAsking] = useState<'save' | 'clear' | null>(null);
-  const [tied, setTied] = useState(false);
+  const [problem, setProblem] = useState<'missing' | 'tie' | null>(null);
 
   if (!match.homeId || !match.awayId) return <p className="text-sm">{t.manual.noTeams}</p>;
 
+  const home = points(fields.home);
+  const away = points(fields.away);
+  const next = home === null || away === null ? null : { home, away };
   const beingScored =
     match.status === 'live' || match.status === 'review' || (match.status !== 'final' && held);
-  const save = () => {
-    setAsking(null);
-    onSave(score.home, score.away);
+  const type = (side: Side, text: string) => {
+    setTyped((was) => ({ ...(was ?? fields), [side]: text }));
+    setProblem(null);
   };
   const press = () => {
-    const level = match.stage !== 'rr' && score.home === score.away;
-    setTied(level);
-    if (level) return;
-    const moved = typed !== null && shown(typed.from) !== shown(current);
-    if (beingScored || match.status === 'final' || moved) setAsking('save');
-    else save();
+    if (!next) return setProblem('missing');
+    if (match.stage !== 'rr' && next.home === next.away) return setProblem('tie');
+    setAsking('save');
+  };
+  const question = (score: Score) => {
+    const result = t.manual.result(names.home, score.home, score.away, names.away);
+    const change = current ? ` ${t.manual.numbers(shown(current), shown(score))}` : '';
+    return `${result}${change} ${beingScored ? t.manual.busyAsk : t.manual.saveAsk}`;
   };
 
   return (
     <section className="flex flex-col gap-2 rounded-[10px] border border-ink/20 p-3">
       <h2 className="font-display text-2xl font-bold">{t.manual.title}</h2>
       <p className="text-sm">{t.manual.hint}</p>
-      {/* Any input is an edit, also one that types the number already there. */}
-      <div className="grid grid-cols-2 items-end gap-2" onChange={touch}>
+      <div className="grid grid-cols-2 items-end gap-2">
         {SIDES.map((side) => (
-          <NumberField
+          <Field
             key={side}
             label={t.manual.of(names[side])}
-            value={score[side]}
-            min={0}
-            max={200}
-            onChange={(n) => set(side, n)}
+            inputMode="numeric"
+            value={fields[side]}
+            onChange={(e) => type(side, e.target.value)}
           />
         ))}
       </div>
-      {tied && <ErrorBanner>{t.manual.tie}</ErrorBanner>}
+      {problem && <ErrorBanner>{problem === 'tie' ? t.manual.tie : t.manual.needBoth}</ErrorBanner>}
       <Button size="lg" variant="primary" disabled={busy} onClick={press}>
         {t.manual.save}
       </Button>
@@ -82,20 +89,22 @@ export function ManualResult({
           {t.manual.clear}
         </Button>
       )}
-      {asking && (
+      {asking === 'save' && next && (
         <ConfirmSheet
-          title={asking === 'save' ? t.manual.title : t.manual.clear}
-          question={
-            asking === 'save'
-              ? `${t.manual.numbers(shown(current), shown(score))} ${
-                  beingScored ? t.manual.busyAsk : t.manual.saveAsk
-                }`
-              : activePlays(match.plays).length > 0
-                ? t.manual.clearToReview
-                : t.manual.clearToScheduled
-          }
+          title={t.manual.title}
+          question={question(next)}
           onConfirm={() => {
-            if (asking === 'save') return save();
+            setAsking(null);
+            onSave(next.home, next.away);
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {asking === 'clear' && (
+        <ConfirmSheet
+          title={t.manual.clear}
+          question={activePlays(match.plays).length > 0 ? t.manual.clearToReview : t.manual.clearToScheduled}
+          onConfirm={() => {
             setAsking(null);
             onClear();
           }}
